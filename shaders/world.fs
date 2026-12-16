@@ -1,0 +1,77 @@
+in vec3 vP; in vec3 vN; in vec2 vUV; in vec4 vC; flat in vec4 vM; in float vWind;
+layout(location = 0) out vec4 oC;
+uniform vec4 uPaint;   /* rgb, w > 0: override painted panels */
+uniform vec4 uLampA;   /* head, tail, brake, reverse */
+uniform vec4 uLampB;   /* drl, indicator, screen, interior light */
+uniform vec4 uMode;    /* x: road strip, y: glass pass */
+void main() {
+    int layer = int(vM.x + 0.5), mat = int(vM.y + 0.5);
+    float emis = vM.w / 255.0;
+    vec3 N = normalize(vN); if (!gl_FrontFacing && (mat == 1 || mat == 8 || mat == 7)) N = -N;
+    vec3 V = normalize(uCam.xyz - vP);
+    float dist = length(uCam.xyz - vP);
+    vec2 uv = vUV;
+    vec4 a = texture(tAlb, vec3(uv, float(layer)));
+    vec4 d = texture(tDet, vec3(uv, float(layer)));
+#ifdef TREE
+    {   /* trees: a lean foliage path (they are drawn in their thousands, with plenty of overdraw) */
+#ifdef CARDS
+        if (a.a < 0.5) discard;
+#endif
+        vec3 alb = a.rgb * vC.rgb * 1.3;
+        if (mat == 1) { float cov = smoothstep(0.2, 0.7, a.a); alb = mix(vC.rgb * 0.5, a.rgb * vC.rgb * 1.9, cov); }
+        alb *= mix(1.0, 0.7, uWx.z * step(0.5, N.y));
+        float leaf = (mat == 1 || mat == 8) ? 1.0 : 0.0;
+        float ndl = max(dot(N, uSun.xyz), 0.0), back = max(-dot(N, uSun.xyz), 0.0) * 0.6 * leaf;
+        float sh = dist < 70.0 ? shadowAt(vP, N) : 1.0;
+        vec3 amb = uSky.rgb * (0.6 + 0.4 * N.y) * 0.85 + uHor.rgb * 0.25 * (1.0 - abs(N.y));
+        vec3 col = alb * (uSunCol.rgb * sh * (ndl + back * 0.55) + amb * (0.7 + 0.3 * d.b) + headlights(vP, N));
+        oC = vec4(fogApply(col, vP, V), 1.0);
+        return;
+    }
+#endif
+#ifdef CARDS
+    if (a.a < 0.5) discard;   /* only the card passes carry a discard: it would cost every other draw its early depth test */
+#endif
+    vec3 alb = a.rgb * vC.rgb * 1.3;
+    float rough = 0.8, spec = 0.15, ao = d.b, trans = 0.0, porous = 1.0, strength = 0.8;
+    vec3 add = vec3(0.0);
+    if (mat == 1 || mat == 8 || mat == 7) { trans = 0.6; rough = 0.75; spec = 0.2; }
+    if (mat == 8) strength = 0.0;
+    if (mat == 1) { float cov = smoothstep(0.2, 0.7, a.a); alb = mix(vC.rgb * 0.5, a.rgb * vC.rgb * 1.9, cov); ao = 0.7 + 0.3 * cov; strength = 0.0; }
+    if (mat == 4) {   /* car paint: deep colour, clear coat */
+        alb = (uPaint.w > 0.0 ? uPaint.rgb : vC.rgb) * 0.75; rough = 0.22; spec = 0.9; ao = 1.0; strength = 0.0; porous = 0.0;
+    } else if (mat == 5 || mat == 12) { alb = vC.rgb; rough = 0.18; spec = 1.0; ao = 1.0; strength = 0.0; porous = 0.0; }
+    else if (mat == 10) { alb = vec3(0.025); rough = 0.7; spec = 0.2; ao = 1.0; strength = 0.0; }
+    else if (mat == 0 && layer == 0 && a.r > 0.0) { }
+    if (layer == 0 && mat != 4) { alb = vC.rgb; ao = 1.0; strength = 0.0; }
+    if (mat == 6) {   /* lamps: which group and how bright */
+        int g = int(emis * 255.0 + 0.5);
+        float on = g == 1 ? uLampA.x : g == 2 ? uLampA.y : g == 3 ? uLampA.z : g == 4 ? uLampA.w : g == 5 ? uLampB.x : g == 6 ? uLampB.y : g == 7 ? uLampB.z : 0.0;
+        alb = vC.rgb * 0.25; rough = 0.1; spec = 1.0; ao = 1.0; strength = 0.0;
+        add = vC.rgb * on * (g == 7 ? 0.6 : 9.0);
+        porous = 0.0;
+    }
+    if (mat == 11) {   /* cottage windows: dark glass by day, warm lamplight at night */
+        alb = vec3(0.05, 0.06, 0.07); rough = 0.08; spec = 1.2; strength = 0.0; porous = 0.0;
+        add = vec3(1.0, 0.62, 0.3) * step(0.45, emis) * uMisc.x * 2.2 * (0.7 + 0.6 * emis);
+    }
+    if (mat == 2) add = vC.rgb * emis * 6.0;
+    if (uMode.z > 0.5 && !gl_FrontFacing) { alb = vec3(0.045, 0.043, 0.04); rough = 0.9; spec = 0.05; N = -N; strength = 0.0; add = vec3(0.0); mat = 0; }
+#ifdef TREE
+    vec3 Nn = N;   /* leaf blobs: the albedo texture carries the detail */
+#else
+    vec3 Nn = strength > 0.0 && dist < 70.0 ? perturb(N, vP, uv, d.rg, strength) : N;
+#endif
+    if (uMode.x > 0.5) { }
+    wetten(alb, rough, spec, porous, N.y, 0.0);
+    float sh = shadowAt(vP, N);
+    vec3 col = shade(vP, Nn, V, alb, rough, spec, ao, trans, sh);
+    if (mat == 4 || mat == 5 || mat == 12 || mat == 11) {   /* reflections of the sky */
+        vec3 R = reflect(-V, Nn);
+        float fr = mix(mat == 4 ? 0.04 : 0.3, 1.0, pow(1.0 - max(dot(Nn, V), 0.0), 5.0)) * (mat == 4 ? 0.7 : 1.0);
+        col += skyCol(R) * fr * (R.y > 0.0 ? mix(0.5, 1.0, sh) : 0.15) * 0.8;
+    }
+    col += add;
+    oC = vec4(fogApply(col, vP, V), 1.0);
+}

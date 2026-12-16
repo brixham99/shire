@@ -1,0 +1,936 @@
+/* by_chunk.c - builds one 64 m chunk of countryside (terrain grid, road surface, junction aprons, hedges, walls,
+ * fences, gates, humpback bridges, brooks and lakes, telegraph poles, cottages, trees) on a worker thread.
+ * lod 0: full detail (2 m terrain, leafy hedge fringe); lod 1: the distance version (4 m terrain, plain hedges). */
+
+typedef struct { float p[3]; int8_t n[4]; uint8_t a[4]; } TV;   /* a: road-edge dist*10, water, yard, roadside hedge ao */
+typedef struct { float x, y, z, s, yaw; uint8_t type, hue, pad[2]; } tinst;
+enum { T_OAK, T_OAK2, T_ASH, T_BEECH, T_WILLOW, T_THORN, NTT };
+typedef struct { double x, z; float y, w, d, yaw; int kind; uint32_t h; } house;
+
+typedef struct chunk {
+    int cx, cz, lod;
+    volatile int state;            /* 0 free 1 queued 2 building 3 built 4 on gpu */
+    int want; unsigned used;
+    TV *tv; int ntv; int tn;       /* terrain grid (tn+1)^2 */
+    mesh wm, rm, wa, cm;           /* world, road, water, alpha cards */
+    tinst *tr; int ntr, ctr;
+    float lo[3], hi[3];
+    int nsign; struct { float x, y, z; char text[96]; } sign[4];
+    /* gpu */
+    unsigned vbo[5], vao[5]; int n[5];
+} chunk;
+
+static __thread double CX0, CZ0;   /* corner of the chunk being built */
+static inline vec3 LP(double x, float y, double z) { return v3((float)(x - CX0), y, (float)(z - CZ0)); }
+
+static void tree_add(chunk *c, double x, float y, double z, float s, int type, uint32_t h) {
+    if (c->ntr == c->ctr) { c->ctr = c->ctr ? c->ctr * 2 : 64; c->tr = realloc(c->tr, sizeof(tinst) * c->ctr); }
+    tinst *t = &c->tr[c->ntr++];
+    t->x = (float)(x - CX0); t->y = y; t->z = (float)(z - CZ0); t->s = s; t->yaw = (h & 1023) / 1023.0f * TAU; t->type = (uint8_t)type; t->hue = (uint8_t)(h >> 12);
+}
+
+/* ---------------------------------------------------------------- junctions */
+static float edge_trim0(const redge *e) { return junction_r(e->i, e->j); }
+static float edge_trim1(const redge *e) { return e->dir == 0 ? junction_r(e->i + 1, e->j) : junction_r(e->i, e->j + 1); }
+
+/* ---------------------------------------------------------------- roadside boundaries */
+enum { B_NONE, B_HEDGE, B_WALL, B_FENCE, B_LOWWALL };
+typedef struct { int kind; float verge; } rside;
+static int near_village(const hood *H, double x, double z, float r) {
+    for (int k = 0; k < H->nnode; k++) if (H->node[k].village) { double dx = x - H->node[k].x, dz = z - H->node[k].z; if (dx * dx + dz * dz < r * r) return 1; }
+    return 0;
+}
+static rside roadside(const redge *e, int side, float s) {
+    rside r; int sg = (int)floorf(s / 95.0f);
+    float f = ihf(e->i * 4 + e->dir * 2 + (side > 0), e->j * 977 + sg, 120);
+    float v = ihf(e->i * 4 + e->dir * 2 + (side > 0), e->j, 121);
+    if (e->type == 1) { r.kind = f < 0.84f ? B_HEDGE : f < 0.95f ? B_WALL : B_FENCE; r.verge = 0.45f + 0.6f * v; }
+    else { r.kind = f < 0.56f ? B_HEDGE : f < 0.72f ? B_WALL : f < 0.88f ? B_FENCE : B_NONE; r.verge = 1.4f + 1.6f * v; }
+    return r;
+}
+
+/* ---------------------------------------------------------------- villages */
+#define MAXH 40
+static int village_houses(const hood *H, const rnode *n, int ni, int nj, house *out) {
+    int cnt = 0;
+    int ei[4], ej[4], ed[4], ae[4]; int ne = node_roads(ni, nj, ei, ej, ed, ae);
+    for (int k = 0; k < ne; k++) {
+        redge *e = 0; for (int q = 0; q < H->nroad; q++) if (H->road[q]->i == ei[k] && H->road[q]->j == ej[k] && H->road[q]->dir == ed[k]) e = H->road[q];
+        if (!e) continue;
+        uint32_t base = ihash(ei[k] * 2 + ed[k], ej[k], 140);
+        float smax = 70 + (base & 63);
+        for (int side = -1; side <= 1; side += 2) {
+            float d = junction_r(ni, nj) + 8 + ((base >> 8) & 7);
+            int q = 0;
+            while (d < smax && cnt < MAXH) {
+                uint32_t h = ihash(ei[k] * 8 + ed[k] * 4 + (side > 0) * 2, ej[k] * 131 + q, 141); q++;
+                float w = 7.5f + (h & 7) * 0.5f, dep = 5.2f + ((h >> 3) & 3) * 0.5f;
+                if (((h >> 6) & 7) < 6) {
+                    float s = ae[k] ? e->len - d - w * 0.5f : d + w * 0.5f;
+                    float x, z, y, tx, tz; edge_at(e, s, &x, &z, &y, &tx, &tz);
+                    float set = e->hw + 3.5f + ((h >> 9) & 3) * 1.2f + dep * 0.5f;
+                    double hx = e->ox + x - tz * side * set, hz = e->oz + z + tx * side * set;
+                    /* stay clear of every road and other houses */
+                    rhit rr; int ok = 1;
+                    if (road_near(H, hx, hz, 30, &rr) && rr.d < rr.hw + 2.5f + dep * 0.5f + 0.5f && rr.e != e) ok = 0;
+                    for (int o = 0; o < cnt && ok; o++) { double dx = out[o].x - hx, dz = out[o].z - hz; if (dx * dx + dz * dz < 81) ok = 0; }
+                    for (int l = 0; l < H->nlake && ok; l++) if (lake_rn(H, l, hx, hz) < 1.5f) ok = 0;
+                    float sd = stream_near(H, hx, hz, 14, 0, 0); if (sd < 12) ok = 0;
+                    if (ok) {
+                        house *o = &out[cnt++]; o->x = hx; o->z = hz; o->w = w; o->d = dep; o->h = h;
+                        o->yaw = atan2f(-tz * side, tx * side) ; o->y = y; o->kind = (h >> 12) % 6;
+                        /* yaw: house local +z faces the road */
+                        o->yaw = atan2f(tz * side, -tx * side);
+                        o->yaw = atan2f(-(-tz * side), -(tx * side));
+                    }
+                }
+                d += w + 1.5f + ((h >> 14) & 7) * 1.4f;
+            }
+        }
+    }
+    return cnt;
+}
+static int house_block(const house *hs, int n, double x, double z, float pad) {
+    for (int k = 0; k < n; k++) { double dx = x - hs[k].x, dz = z - hs[k].z; float r = fmaxf(hs[k].w, hs[k].d) * 0.6f + pad; if (dx * dx + dz * dz < r * r) return 1; }
+    return 0;
+}
+
+/* ---------------------------------------------------------------- crafted pieces (brush in chunk-local space) */
+static vec3 hedge_col(uint32_t h, float n) {
+    static const int P[6][3] = { { 62, 92, 40 }, { 54, 84, 36 }, { 74, 100, 42 }, { 44, 70, 34 }, { 82, 104, 50 }, { 58, 80, 46 } };
+    const int *c = P[h % 6]; float k = 0.82f + 0.36f * n;
+    return v3(c[0] / 255.f * k, c[1] / 255.f * k, c[2] / 255.f * k);
+}
+/* a run of hedge along local points (x, ground y, z): superellipse section, lumpy, tapered ends */
+static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t seed, int lod, int cards) {
+    if (n < 2) return;
+    int NS = lod ? 5 : 9;
+    float len = 0;
+    vec3 prevR[9], prevN[9]; float prevU = 0;
+    for (int i = 0; i < n; i++) {
+        vec3 a = P[i > 0 ? i - 1 : 0], b = P[i < n - 1 ? i + 1 : n - 1];
+        float tx = b.x - a.x, tz = b.z - a.z, tl = sqrtf(tx * tx + tz * tz) + 1e-6f; tx /= tl; tz /= tl;
+        vec3 side = v3(-tz, 0, tx);
+        if (i) len += sqrtf((P[i].x - P[i - 1].x) * (P[i].x - P[i - 1].x) + (P[i].z - P[i - 1].z) * (P[i].z - P[i - 1].z));
+        float endf = fminf(len, 0); (void)endf;
+        vec3 R[9], N[9];
+        double gx = P[i].x + CX0, gz = P[i].z + CZ0;
+        float lump = (float)vnd(gx / 3.1, gz / 3.1, seed % 89 + 300);
+        float hh = H * (0.85f + 0.3f * (float)vnd(gx / 7.0, gz / 7.0, 301));
+        float ww = W * (0.85f + 0.3f * lump);
+        for (int k = 0; k < NS; k++) {
+            float th = PI * ((float)k / (NS - 1) - 0.5f), sn = sinf(th), cs = cosf(th);
+            float lx = (sn < 0 ? -1 : 1) * powf(fabsf(sn), 0.55f) * ww, ly = powf(fabsf(cs), 0.45f) * hh;
+            float nz = (float)vnd(gx / 1.3 + k * 0.7, gz / 1.3 + ly, 302) - 0.5f;
+            float disp = nz * 0.35f * (k > 0 && k < NS - 1);
+            vec3 nn = v3_norm(v3_add(v3_scale(side, sn * 1.2f), v3(0, cs, 0)));
+            R[k] = v3_add(P[i], v3_add(v3_scale(side, lx), v3(0, ly - (k == 0 || k == NS - 1 ? 0.3f : 0), 0)));
+            R[k] = v3_add(R[k], v3_scale(nn, disp));
+            N[k] = nn;
+        }
+        float u = len / 2.5f;
+        if (i) for (int k = 0; k < NS - 1; k++) {
+            float v0 = (float)k / (NS - 1) * hh, v1 = (float)(k + 1) / (NS - 1) * hh;
+            float n0 = (float)vnd(gx / 4.0, gz / 4.0 + k, 303);
+            BR.col = hedge_col(seed + (int)(len / 9), n0);
+            vert(prevR[k], prevN[k], prevU, v0, BR.col); vert(R[k], N[k], u, v0, BR.col); vert(R[k + 1], N[k + 1], u, v1, BR.col);
+            vert(prevR[k], prevN[k], prevU, v0, BR.col); vert(R[k + 1], N[k + 1], u, v1, BR.col); vert(prevR[k + 1], prevN[k + 1], prevU, v1, BR.col);
+        }
+        /* leafy fringe: cards standing out of the top and shoulders */
+        if (cards && (i & 1) == 0) {
+            mesh *save = BR.m; BR.m = &c->cm; int sl = BR.layer, sm = BR.mat; BR.layer = L_TREELEAF; BR.mat = M_CARD; BR.wind = 0.5f;
+            for (int q = 0; q < 3; q++) {
+                int k = q == 0 ? NS / 2 : q == 1 ? 1 + (NS - 2) / 4 : NS - 2 - (NS - 2) / 4;
+                uint32_t hq = ihash((int)(gx * 3), (int)(gz * 3) + q, 304);
+                vec3 o = v3_scale(N[k], 0.05f + 0.15f * ((hq & 255) / 255.f));
+                vec3 up = v3_scale(v3_norm(v3_add(N[k], v3(0, 0.5f, 0))), 0.5f + ((hq >> 8) & 255) / 255.f * 0.25f);
+                vec3 base = v3_add(R[k], v3_sub(o, v3_scale(up, 0.55f)));
+                vec3 sd = v3_scale(v3(tx, 0, tz), 0.95f);
+                BR.col = v3_scale(hedge_col(seed + (int)(len / 9), 0.5f), 1.05f);
+                card(base, up, sd, ((hq >> 16) & 1) ? 0 : 2, N[k]);
+            }
+            BR.m = save; BR.layer = sl; BR.mat = sm; BR.wind = 0;
+        }
+        memcpy(prevR, R, sizeof R); memcpy(prevN, N, sizeof N); prevU = u;
+    }
+}
+static void wall_run(const vec3 *P, int n, float H, int lod, uint32_t seed, float wb, float wt) {
+    if (n < 2) return;
+    BR.layer = L_DRYSTONE; BR.mat = M_OPAQUE; BR.uvs = 2.0f;
+    float len = 0; vec3 pa[4], pn[4]; float pu = 0;
+    for (int i = 0; i < n; i++) {
+        vec3 a = P[i > 0 ? i - 1 : 0], b = P[i < n - 1 ? i + 1 : n - 1];
+        float tx = b.x - a.x, tz = b.z - a.z, tl = sqrtf(tx * tx + tz * tz) + 1e-6f; tx /= tl; tz /= tl;
+        vec3 sd = v3(-tz, 0, tx);
+        if (i) len += sqrtf((P[i].x - P[i - 1].x) * (P[i].x - P[i - 1].x) + (P[i].z - P[i - 1].z) * (P[i].z - P[i - 1].z));
+        float hh = H * (0.94f + 0.12f * (float)vnd((P[i].x + CX0) / 2.3, (P[i].z + CZ0) / 2.3, seed % 77 + 310));
+        vec3 Q[4] = { v3_add(P[i], v3_add(v3_scale(sd, -wb), v3(0, -0.3f, 0))), v3_add(P[i], v3_add(v3_scale(sd, -wt), v3(0, hh, 0))),
+                      v3_add(P[i], v3_add(v3_scale(sd, wt), v3(0, hh, 0))), v3_add(P[i], v3_add(v3_scale(sd, wb), v3(0, -0.3f, 0))) };
+        vec3 Nn[4] = { v3_norm(v3_add(v3_scale(sd, -1), v3(0, 0.15f, 0))), v3(0, 1, 0), v3(0, 1, 0), v3_norm(v3_add(sd, v3(0, 0.15f, 0))) };
+        float u = len / 2.0f;
+        if (i) {
+            BR.col = v3(0.9f, 0.88f, 0.84f);
+            /* two faces + the top */
+            vert(pa[0], pn[0], pu, hh / 2, BR.col); vert(pa[1], pn[0], pu, 0, BR.col); vert(Q[1], Nn[0], u, 0, BR.col);
+            vert(pa[0], pn[0], pu, hh / 2, BR.col); vert(Q[1], Nn[0], u, 0, BR.col); vert(Q[0], Nn[0], u, hh / 2, BR.col);
+            vert(pa[3], pn[3], pu, hh / 2, BR.col); vert(Q[2], Nn[3], u, 0, BR.col); vert(pa[2], pn[3], pu, 0, BR.col);
+            vert(pa[3], pn[3], pu, hh / 2, BR.col); vert(Q[3], Nn[3], u, hh / 2, BR.col); vert(Q[2], Nn[3], u, 0, BR.col);
+            BR.col = v3(0.8f, 0.78f, 0.74f);
+            vert(pa[1], v3(0, 1, 0), pu, 0.1f, BR.col); vert(pa[2], v3(0, 1, 0), pu, 0.4f, BR.col); vert(Q[2], v3(0, 1, 0), u, 0.4f, BR.col);
+            vert(pa[1], v3(0, 1, 0), pu, 0.1f, BR.col); vert(Q[2], v3(0, 1, 0), u, 0.4f, BR.col); vert(Q[1], v3(0, 1, 0), u, 0.1f, BR.col);
+            /* coping: a row of stones on edge */
+            if (!lod) {
+                float seg = sqrtf((Q[1].x - pa[1].x) * (Q[1].x - pa[1].x) + (Q[1].z - pa[1].z) * (Q[1].z - pa[1].z));
+                int ns = (int)(seg / 0.32f);
+                for (int k = 0; k < ns; k++) {
+                    float t = (k + 0.5f) / ns; uint32_t hk = ihash(i, k, seed);
+                    vec3 c0 = v3_lerp(v3_scale(v3_add(pa[1], pa[2]), 0.5f), v3_scale(v3_add(Q[1], Q[2]), 0.5f), t);
+                    float sh = 0.16f + (hk & 255) / 255.f * 0.12f, sw = 0.11f + ((hk >> 8) & 255) / 255.f * 0.06f;
+                    float lean = (((hk >> 16) & 255) / 255.f - 0.5f) * 0.4f;
+                    br_place(c0.x, c0.y, c0.z, atan2f(tx, tz) + lean, 1);
+                    vec3 so = BR.o; float sc = BR.c, ss = BR.s; (void)so; (void)sc; (void)ss;
+                    BR.col = v3(0.78f + lean * 0.2f, 0.76f, 0.7f);
+                    box(v3(-wt * 0.95f, 0, -sw), v3(wt * 0.95f, sh, sw));
+                    br_reset();
+                }
+            }
+        }
+        memcpy(pa, Q, sizeof Q); memcpy(pn, Nn, sizeof Nn); pu = u;
+    }
+}
+static void fence_run(const vec3 *P, int n, int lod) {
+    BR.layer = L_PLANK; BR.mat = M_OPAQUE; BR.uvs = 1.5f;
+    float acc = 0;
+    for (int i = 1; i < n; i++) {
+        vec3 a = P[i - 1], b = P[i]; float dx = b.x - a.x, dz = b.z - a.z, L = sqrtf(dx * dx + dz * dz);
+        acc += L;
+        if (acc < 2.6f && i < n - 1) continue;
+        acc = 0;
+        float yaw = atan2f(dx, dz);
+        BR.col = v3(0.52f, 0.46f, 0.38f);
+        br_place(b.x, b.y, b.z, yaw, 1); box(v3(-0.06f, -0.3f, -0.06f), v3(0.06f, 1.15f, 0.06f));
+        br_reset();
+    }
+    /* rails follow the ground */
+    for (int i = 1; i < n; i++) {
+        vec3 a = P[i - 1], b = P[i];
+        float dx = b.x - a.x, dz = b.z - a.z, L = sqrtf(dx * dx + dz * dz) + 1e-6f;
+        vec3 sd = v3(-dz / L * 0.025f, 0, dx / L * 0.025f);
+        BR.col = v3(0.6f, 0.54f, 0.45f);
+        for (int r = 0; r < 2; r++) {
+            float y0 = r ? 0.95f : 0.55f;
+            vec3 a0 = v3_add(a, v3(0, y0, 0)), b0 = v3_add(b, v3(0, y0, 0));
+            quad_uv(v3_add(a0, sd), v3_add(b0, sd), v3_add(b0, v3(sd.x, 0.12f, sd.z)), v3_add(a0, v3(sd.x, 0.12f, sd.z)), 0, 0, L, 0.1f);
+            quad_uv(v3_sub(b0, sd), v3_sub(a0, sd), v3_add(v3_sub(a0, sd), v3(0, 0.12f, 0)), v3_add(v3_sub(b0, sd), v3(0, 0.12f, 0)), 0, 0, L, 0.1f);
+            quad_uv(v3_add(a0, v3(sd.x, 0.12f, sd.z)), v3_add(b0, v3(sd.x, 0.12f, sd.z)), v3_add(v3_sub(b0, sd), v3(0, 0.12f, 0)), v3_add(v3_sub(a0, sd), v3(0, 0.12f, 0)), 0, 0, L, 0.1f);
+        }
+    }
+}
+static void gate_at(vec3 p, float yaw, int metal) {
+    BR.layer = metal ? L_STONE : L_PLANK; BR.mat = M_OPAQUE; BR.uvs = 1.0f;
+    br_place(p.x, p.y, p.z, yaw, 1);
+    BR.col = v3(0.45f, 0.4f, 0.33f);
+    box(v3(-1.95f, -0.4f, -0.1f), v3(-1.75f, 1.35f, 0.1f)); box(v3(1.75f, -0.4f, -0.1f), v3(1.95f, 1.35f, 0.1f));
+    BR.col = metal ? v3(0.62f, 0.64f, 0.66f) : v3(0.72f, 0.66f, 0.56f);
+    for (int r = 0; r < 5; r++) { float y = 0.25f + r * 0.24f; box(v3(-1.72f, y, -0.03f), v3(1.72f, y + 0.08f, 0.03f)); }
+    box(v3(-1.72f, 0.2f, -0.04f), v3(-1.6f, 1.25f, 0.04f)); box(v3(1.1f, 0.2f, -0.04f), v3(1.2f, 1.25f, 0.04f));
+    /* the diagonal brace */
+    { vec3 a = v3(-1.6f, 0.25f, 0.035f), b = v3(1.1f, 1.2f, 0.035f); BR.col = v3_scale(BR.col, 0.95f); tube(a, b, 0.04f, 0.04f, 4, 1); }
+    br_reset();
+}
+static void sign_post(vec3 p, float yaw, int diamond) {
+    BR.layer = L_PLANK; BR.mat = M_OPAQUE; BR.uvs = 1;
+    br_place(p.x, p.y, p.z, yaw, 1);
+    BR.col = v3(0.55f, 0.56f, 0.58f); tube(v3(0, -0.3f, 0), v3(0, 2.1f, 0), 0.035f, 0.035f, 6, 1);
+    if (diamond) {   /* white diamond "Passing Place" plate */
+        BR.col = v3(0.95f, 0.95f, 0.93f); BR.mat = M_EMISSIVE; BR.emis = 0.0f; BR.mat = M_OPAQUE;
+        vec3 c = v3(0, 2.05f, 0.04f);
+        quad_uv(v3(c.x - 0.32f, c.y, c.z), v3(c.x, c.y - 0.32f, c.z), v3(c.x + 0.32f, c.y, c.z), v3(c.x, c.y + 0.32f, c.z), 0, 0, 1, 1);
+        quad_uv(v3(c.x, c.y - 0.32f, c.z - 0.02f), v3(c.x - 0.32f, c.y, c.z - 0.02f), v3(c.x, c.y + 0.32f, c.z - 0.02f), v3(c.x + 0.32f, c.y, c.z - 0.02f), 0, 0, 1, 1);
+    }
+    br_reset();
+}
+/* a white fingerpost at a junction, arms pointing down each road */
+static void finger_post(vec3 p, const float *ang, int na) {
+    BR.layer = L_PLANK; BR.mat = M_OPAQUE; BR.uvs = 1;
+    br_place(p.x, p.y, p.z, 0, 1);
+    BR.col = v3(0.93f, 0.93f, 0.9f);
+    box(v3(-0.06f, -0.3f, -0.06f), v3(0.06f, 2.6f, 0.06f));
+    BR.col = v3(0.1f, 0.1f, 0.1f); tube(v3(0, 2.6f, 0), v3(0, 2.72f, 0), 0.07f, 0.02f, 8, 1);
+    br_reset();
+    for (int k = 0; k < na && k < 4; k++) {
+        br_place(p.x, p.y + 2.25f - k * 0.2f, p.z, ang[k] - PI * 0.5f, 1);
+        BR.col = v3(0.95f, 0.95f, 0.92f);
+        box(v3(0.07f, -0.08f, -0.025f), v3(0.95f, 0.08f, 0.025f));
+        BR.col = v3(0.12f, 0.12f, 0.12f);   /* lettering suggestion: a dark band */
+        box(v3(0.18f, -0.03f, -0.028f), v3(0.8f, 0.03f, 0.028f));
+        br_reset();
+    }
+}
+
+/* cottage, facing local +z, centred on its footprint */
+static void cottage(const house *h, int lod) {
+    uint32_t q = h->h;
+    float W = h->w * 0.5f, D = h->d * 0.5f, E = (q >> 20) % 3 == 0 ? 3.0f : 5.2f, pitch = 0.75f + ((q >> 22) & 3) * 0.08f;
+    int wall = (q >> 24) % 4, roof = (q >> 26) % 4;
+    vec3 wc; int wl;
+    switch (wall) { case 0: wl = L_BRICK; wc = v3(1, 1, 1); break; case 1: wl = L_STONE; wc = v3(1.05f, 0.98f, 0.82f); break; case 2: wl = L_RENDER; wc = v3(1, 1, 1); break; default: wl = L_RENDER; wc = v3(1.0f, 0.93f, 0.82f); }
+    int rl = roof == 0 ? L_SLATE : roof == 1 ? L_ROOF : roof == 2 ? L_THATCH : L_SLATE;
+    if (roof == 2) { E = 3.4f; pitch = 1.0f; }
+    br_place((float)(h->x - CX0), h->y, (float)(h->z - CZ0), h->yaw, 1);
+    BR.uvs = 2.5f; BR.layer = wl; BR.mat = M_OPAQUE; BR.col = wc;
+    /* walls with a plinth sunk into the ground */
+    box_skip(v3(-W, -1.6f, -D), v3(W, E, D), 8);
+    float rh = D * pitch + 0.2f, ov = 0.35f;
+    /* gable triangles */
+    for (int s = -1; s <= 1; s += 2) {
+        vec3 a = v3(s * W, E, -D), b = v3(s * W, E, D), c = v3(s * W, E + rh, 0);
+        if (s > 0) { vec3 n = v3(1, 0, 0); tri_n(a, c, b, n, n, n, -D / 2.5f, -E / 2.5f, 0, -(E + rh) / 2.5f, D / 2.5f, -E / 2.5f); }
+        else { vec3 n = v3(-1, 0, 0); tri_n(a, b, c, n, n, n, -D / 2.5f, -E / 2.5f, D / 2.5f, -E / 2.5f, 0, -(E + rh) / 2.5f); }
+    }
+    /* roof */
+    BR.layer = rl; BR.col = roof == 2 ? v3(1, 1, 1) : v3(1, 1, 1); BR.uvs = 2.0f;
+    float th = roof == 2 ? 0.35f : 0.08f;
+    for (int s = -1; s <= 1; s += 2) {
+        vec3 e0 = v3(-W - ov, E - ov * pitch, s * (D + ov)), e1 = v3(W + ov, E - ov * pitch, s * (D + ov)), r1 = v3(W + ov, E + rh, 0), r0 = v3(-W - ov, E + rh, 0);
+        vec3 n = v3_norm(v3(0, 1, s * pitch));
+        float sl = sqrtf((D + ov) * (D + ov) + (rh + ov * pitch) * (rh + ov * pitch));
+        if (s > 0) quad_uv(e0, e1, r1, r0, 0, 0, (2 * W + 2 * ov) / 2, sl / 2);
+        else quad_uv(e1, e0, r0, r1, 0, 0, (2 * W + 2 * ov) / 2, sl / 2);
+        /* eaves thickness */
+        vec3 d = v3(0, -th, 0);
+        if (s > 0) quad_uv(v3_add(e0, d), v3_add(e1, d), e1, e0, 0, 0, 4, 0.1f); else quad_uv(v3_add(e1, d), v3_add(e0, d), e0, e1, 0, 0, 4, 0.1f);
+        /* underside */
+        if (s > 0) quad_uv(v3_add(e1, d), v3_add(e0, d), v3_add(r0, d), v3_add(r1, d), 0, 0, 1, 1); else quad_uv(v3_add(e0, d), v3_add(e1, d), v3_add(r1, d), v3_add(r0, d), 0, 0, 1, 1);
+    }
+    /* verge boards over the gables */
+    BR.layer = L_PLANK; BR.col = v3(0.9f, 0.9f, 0.88f);
+    /* chimneys */
+    BR.layer = wall == 0 ? L_BRICK : L_STONE; BR.col = wall == 0 ? v3(1, 1, 1) : v3(1, 0.95f, 0.85f); BR.uvs = 2.5f;
+    int nch = 1 + ((q >> 28) & 1);
+    for (int k = 0; k < nch; k++) {
+        float cx = k ? -W + 0.4f : W - 0.4f;
+        box(v3(cx - 0.4f, E + rh - 0.8f, -0.35f), v3(cx + 0.4f, E + rh + 1.0f, 0.35f));
+        BR.layer = L_ROOF; BR.col = v3(0.8f, 0.5f, 0.4f);
+        tube(v3(cx - 0.15f, E + rh + 1.0f, 0), v3(cx - 0.15f, E + rh + 1.35f, 0), 0.1f, 0.09f, 6, 1);
+        BR.layer = wall == 0 ? L_BRICK : L_STONE; BR.col = wall == 0 ? v3(1, 1, 1) : v3(1, 0.95f, 0.85f);
+    }
+    /* windows and door on the front (+z) and back */
+    int nw = W > 4.4f ? 3 : 2;
+    for (int fb = -1; fb <= 1; fb += 2) {
+        for (int fl = 0; fl < (E > 4 ? 2 : 1); fl++) for (int k = 0; k < nw; k++) {
+            float x = -W + (2 * W) * (k + 0.5f) / nw, y = fl ? E - 1.55f : 0.9f;
+            int door = fb > 0 && fl == 0 && k == nw / 2;
+            float ww = door ? 0.5f : 0.55f, hh = door ? 1.0f : 0.62f; if (door) y = 1.0f;
+            float z = fb * (D + 0.02f);
+            BR.layer = L_PLANK; BR.mat = M_OPAQUE; BR.col = door ? (((q >> 5) & 3) == 0 ? v3(0.2f, 0.3f, 0.22f) : ((q >> 5) & 3) == 1 ? v3(0.5f, 0.12f, 0.1f) : v3(0.15f, 0.2f, 0.32f)) : v3(0.95f, 0.95f, 0.93f);
+            vec3 n = v3(0, 0, (float)fb);
+            float fz = z + fb * 0.01f;
+            if (fb > 0) quad_uv(v3(x - ww - 0.08f, y - hh - 0.08f, fz), v3(x + ww + 0.08f, y - hh - 0.08f, fz), v3(x + ww + 0.08f, y + hh + 0.08f, fz), v3(x - ww - 0.08f, y + hh + 0.08f, fz), 0, 0, 1, 1);
+            else quad_uv(v3(x + ww + 0.08f, y - hh - 0.08f, fz), v3(x - ww - 0.08f, y - hh - 0.08f, fz), v3(x - ww - 0.08f, y + hh + 0.08f, fz), v3(x + ww + 0.08f, y + hh + 0.08f, fz), 0, 0, 1, 1);
+            if (!door) {
+                BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.05f, 0.06f, 0.07f);
+                BR.emis = (ihash(q, fl * 8 + k + fb * 20, 150) & 3) == 0 ? 1.0f : 0.0f;
+                float gz = z + fb * 0.025f;
+                if (fb > 0) quad_uv(v3(x - ww, y - hh, gz), v3(x + ww, y - hh, gz), v3(x + ww, y + hh, gz), v3(x - ww, y + hh, gz), 0, 0, 1, 1);
+                else quad_uv(v3(x + ww, y - hh, gz), v3(x - ww, y - hh, gz), v3(x - ww, y + hh, gz), v3(x + ww, y + hh, gz), 0, 0, 1, 1);
+                BR.emis = 0; BR.mat = M_OPAQUE;
+                /* glazing bars */
+                BR.layer = L_PLANK; BR.col = v3(0.95f, 0.95f, 0.93f); float bz = z + fb * 0.035f;
+                if (fb > 0) { quad_uv(v3(x - 0.03f, y - hh, bz), v3(x + 0.03f, y - hh, bz), v3(x + 0.03f, y + hh, bz), v3(x - 0.03f, y + hh, bz), 0, 0, 1, 1);
+                              quad_uv(v3(x - ww, y - 0.03f, bz), v3(x + ww, y - 0.03f, bz), v3(x + ww, y + 0.03f, bz), v3(x - ww, y + 0.03f, bz), 0, 0, 1, 1); }
+            }
+            (void)n;
+        }
+    }
+    br_reset();
+}
+
+/* stone humpback bridge carrying road e over a brook at arc length s */
+static void humpback(const redge *e, const bridge *b) {
+    BR.layer = L_DRYSTONE; BR.mat = M_OPAQUE; BR.uvs = 1.6f; BR.col = v3(0.9f, 0.86f, 0.78f);
+    float half = 9.0f, wall = e->hw + 0.25f;
+    int N = 18;
+    float bed = b->sh - 0.4f;
+    vec3 pl[19][2], pr[19][2]; float hh[19];
+    for (int k = 0; k <= N; k++) {
+        float s = b->s - half + 2 * half * k / N;
+        float x, z, h, tx, tz; edge_at(e, s, &x, &z, &h, &tx, &tz);
+        hh[k] = h;
+        for (int side = 0; side < 2; side++) {
+            float sg = side ? 1 : -1;
+            float flare = 1 + 0.25f * powf(fabsf((float)k / N * 2 - 1), 3);
+            vec3 base = LP(e->ox + x - tz * sg * wall * flare, 0, e->oz + z + tx * sg * wall * flare);
+            vec3 *P = side ? pr[k] : pl[k];
+            P[0] = v3(base.x, h + 0.95f, base.z);      /* parapet top */
+            P[1] = v3(base.x, bed, base.z);             /* foot of the spandrel */
+        }
+    }
+    float ac = b->s, ar = 2.0f;   /* arch radius */
+    for (int side = 0; side < 2; side++) {
+        vec3 (*P)[2] = side ? pr : pl;
+        float sg = side ? 1.f : -1.f;
+        for (int k = 0; k < N; k++) {
+            float s0 = b->s - half + 2 * half * k / N, s1 = b->s - half + 2 * half * (k + 1) / N;
+            /* outer face: parapet top down to the arch / ground; arch opening cut where |s - ac| < ar */
+            float bot0 = bed, bot1 = bed;
+            float d0 = fabsf(s0 - ac), d1 = fabsf(s1 - ac);
+            if (d0 < ar) bot0 = bed + 1.2f + sqrtf(ar * ar - d0 * d0); if (d1 < ar) bot1 = bed + 1.2f + sqrtf(ar * ar - d1 * d1);
+            vec3 a = P[k][0], bq = P[k + 1][0], c = v3(P[k + 1][1].x, bot1, P[k + 1][1].z), d = v3(P[k][1].x, bot0, P[k][1].z);
+            float u0 = s0 / 1.6f, u1 = s1 / 1.6f;
+            if (side) quad_uv(d, c, bq, a, u0, -a.y / 1.6f, u1, -d.y / 1.6f); else quad_uv(c, d, a, bq, u1, -a.y / 1.6f, u0, -d.y / 1.6f);
+            /* parapet: inner face and coping */
+            vec3 in0 = v3_add(P[k][0], v3(0, 0, 0)), in1 = P[k + 1][0];
+            float x0, z0, x1, z1, t0x, t0z, t1x, t1z;
+            edge_at(e, s0, &x0, &z0, 0, &t0x, &t0z); edge_at(e, s1, &x1, &z1, 0, &t1x, &t1z);
+            vec3 inA = LP(e->ox + x0 - t0z * sg * (wall - 0.4f), in0.y, e->oz + z0 + t0x * sg * (wall - 0.4f));
+            vec3 inB = LP(e->ox + x1 - t1z * sg * (wall - 0.4f), in1.y, e->oz + z1 + t1x * sg * (wall - 0.4f));
+            vec3 inAd = v3(inA.x, hh[k] - 0.05f, inA.z), inBd = v3(inB.x, hh[k + 1] - 0.05f, inB.z);
+            if (side) quad_uv(inBd, inAd, inA, inB, u1, -inB.y / 1.6f, u0, -inAd.y / 1.6f); else quad_uv(inAd, inBd, inB, inA, u0, -inA.y / 1.6f, u1, -inAd.y / 1.6f);
+            BR.col = v3(0.82f, 0.8f, 0.74f);
+            if (side) quad_uv(inA, inB, bq, a, 0, 0, 1, 0.3f); else quad_uv(inB, inA, a, bq, 0, 0, 1, 0.3f);
+            BR.col = v3(0.9f, 0.86f, 0.78f);
+        }
+        /* end piers */
+        for (int en = 0; en < 2; en++) {
+            int k = en ? N : 0; vec3 t = P[k][0];
+            br_place(t.x, t.y - 0.1f, t.z, 0, 1); BR.col = v3(0.85f, 0.82f, 0.75f);
+            box(v3(-0.32f, -1.2f, -0.32f), v3(0.32f, 0.35f, 0.32f)); br_reset();
+            BR.col = v3(0.9f, 0.86f, 0.78f);
+        }
+    }
+    /* the arch barrel, under the road, running across it */
+    float x, z, h, tx, tz; edge_at(e, ac, &x, &z, &h, &tx, &tz);
+    int NA = 10;
+    for (int k = 0; k < NA; k++) {
+        float a0 = PI * k / NA, a1 = PI * (k + 1) / NA;
+        float s0 = ac - cosf(a0) * ar, s1 = ac - cosf(a1) * ar, y0 = bed + 1.2f + sinf(a0) * ar, y1 = bed + 1.2f + sinf(a1) * ar;
+        float px0, pz0, px1, pz1, q0x, q0z, q1x, q1z;
+        edge_at(e, s0, &px0, &pz0, 0, &q0x, &q0z); edge_at(e, s1, &px1, &pz1, 0, &q1x, &q1z);
+        vec3 A0 = LP(e->ox + px0 + q0z * wall, y0, e->oz + pz0 - q0x * wall), A1 = LP(e->ox + px0 - q0z * wall, y0, e->oz + pz0 + q0x * wall);
+        vec3 B0 = LP(e->ox + px1 + q1z * wall, y1, e->oz + pz1 - q1x * wall), B1 = LP(e->ox + px1 - q1z * wall, y1, e->oz + pz1 + q1x * wall);
+        BR.col = v3(0.7f, 0.68f, 0.62f);
+        quad_uv(A0, A1, B1, B0, 0, k * 0.4f, 2 * wall / 1.6f, (k + 1) * 0.4f);
+        quad_uv(B0, B1, A1, A0, 0, k * 0.4f, 2 * wall / 1.6f, (k + 1) * 0.4f);
+        /* the vertical sides under the springing */
+        if (k == 0 || k == NA - 1) {
+            float ss = k == 0 ? s0 : s1, yy = k == 0 ? y0 : y1; float qx = k == 0 ? q0x : q1x, qz = k == 0 ? q0z : q1z, ppx = k == 0 ? px0 : px1, ppz = k == 0 ? pz0 : pz1; (void)ss;
+            vec3 T0 = LP(e->ox + ppx + qz * wall, yy, e->oz + ppz - qx * wall), T1 = LP(e->ox + ppx - qz * wall, yy, e->oz + ppz + qx * wall);
+            vec3 D0 = v3(T0.x, bed, T0.z), D1 = v3(T1.x, bed, T1.z);
+            quad_uv(D0, D1, T1, T0, 0, 0, 2, 1); quad_uv(T0, T1, D1, D0, 0, 0, 2, 1);
+        }
+    }
+    /* keystone voussoir ring on each face */
+    BR.col = v3(0.75f, 0.72f, 0.66f);
+    for (int side = 0; side < 2; side++) {
+        float sg = side ? 1.f : -1.f;
+        for (int k = 0; k < 11; k++) {
+            float a = PI * (k + 0.5f) / 11;
+            float s = ac - cosf(a) * (ar + 0.18f), y = bed + 1.2f + sinf(a) * (ar + 0.18f);
+            float px, pz, qx, qz; edge_at(e, s, &px, &pz, 0, &qx, &qz);
+            vec3 c = LP(e->ox + px - qz * sg * (wall + 0.05f), y, e->oz + pz + qx * sg * (wall + 0.05f));
+            br_place(c.x, c.y, c.z, atan2f(qx, qz), 1);
+            /* rotate stone along the arch: approximate with a small box */
+            box(v3(-0.08f, -0.2f, -0.2f), v3(0.08f, 0.2f, 0.2f));
+            br_reset();
+        }
+    }
+}
+
+/* telegraph pole with cross-arm */
+static void tpole(vec3 p, float yaw) {
+    BR.layer = L_BARK; BR.mat = M_OPAQUE; BR.col = v3(0.62f, 0.5f, 0.4f);
+    br_place(p.x, p.y, p.z, yaw, 1);
+    tube(v3(0, -0.5f, 0), v3(0, 8.2f, 0), 0.14f, 0.11f, 7, 0.5f);
+    BR.layer = L_PLANK; BR.col = v3(0.4f, 0.34f, 0.28f);
+    box(v3(-0.7f, 7.7f, -0.05f), v3(0.7f, 7.85f, 0.05f));
+    BR.layer = 0; BR.mat = M_GLOSS; BR.col = v3(0.75f, 0.75f, 0.7f);
+    for (int k = -1; k <= 1; k += 2) tube(v3(k * 0.55f, 7.85f, 0), v3(k * 0.55f, 8.05f, 0), 0.04f, 0.03f, 5, 1);
+    BR.mat = M_OPAQUE;
+    br_reset();
+}
+static void wire(vec3 a, vec3 b, float sag) {
+    BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.06f, 0.06f, 0.06f);
+    int N = 10; vec3 prev = a;
+    for (int k = 1; k <= N; k++) {
+        float t = (float)k / N; vec3 p = v3_lerp(a, b, t); p.y -= sag * 4 * t * (1 - t);
+        vec3 d = v3_norm(v3_sub(p, prev)); vec3 sd = v3_scale(v3_norm(v3_cross(d, v3(0, 1, 0))), 0.018f), up = v3(0, 0.018f, 0);
+        quad_uv(v3_sub(prev, sd), v3_add(prev, sd), v3_add(p, sd), v3_sub(p, sd), 0, 0, 1, 1);
+        quad_uv(v3_sub(prev, up), v3_add(prev, up), v3_add(p, up), v3_sub(p, up), 0, 0, 1, 1);
+        prev = p;
+    }
+}
+
+/* ---------------------------------------------------------------- place names */
+static const char *PN_PRE[] = { "", "", "", "", "Little ", "Great ", "Upper ", "Lower ", "Nether ", "Long ", "Kings ", "Bishops ", "Chipping ", "East ", "West ", "Church ", "Steeple " };
+static const char *PN_ROOT[] = { "Haddon", "Wychcombe", "Ashby", "Thornbury", "Coldharbour", "Hinton", "Oakley", "Stoke", "Sutton", "Burford", "Elmstead",
+    "Kingsley", "Marston", "Bourton", "Woolley", "Fenny", "Ludwell", "Amberley", "Swinbrook", "Cherrington", "Hartwell", "Brightwell", "Ashwell", "Lydiard",
+    "Pensford", "Winterbourne", "Ditchling", "Rodmell", "Frampton", "Owlpen", "Upton", "Netherby", "Hambleden", "Turville", "Fingest", "Ewelme", "Shilton",
+    "Coln", "Barnsley", "Bibury", "Ablington", "Quenington", "Kencot", "Broadwell", "Filkins", "Langford", "Hatherop", "Eastleach", "Southrop", "Aldsworth",
+    "Sherston", "Luckington", "Didmarton", "Leighterton", "Ozleworth", "Hawkesbury", "Badminton", "Nettleton", "Grittleton", "Yatton", "Castle Combe", "Biddestone" };
+static const char *PN_SUF[] = { "", "", "", "", "", " Magna", " Parva", " St Mary", "-under-Edge", " Green", "-on-the-Hill", " Abbots" };
+static const char *PN_SPOT[] = { " Cross", " Corner", " Bottom", " Farm", " Barn", " Hill", " Cross", " End" };
+static void node_name(int i, int j, char *out, int n) {
+    rnode nd = node_at(i, j); uint32_t h = ihash(i, j, 170);
+    const char *root = PN_ROOT[h % (sizeof PN_ROOT / sizeof *PN_ROOT)];
+    if (nd.village) snprintf(out, n, "%s%s%s", PN_PRE[(h >> 8) % (sizeof PN_PRE / sizeof *PN_PRE)], root, PN_SUF[(h >> 14) % (sizeof PN_SUF / sizeof *PN_SUF)]);
+    else snprintf(out, n, "%s%s", root, PN_SPOT[(h >> 20) % (sizeof PN_SPOT / sizeof *PN_SPOT)]);
+}
+static void miles(float m, char *out, int n) {
+    float mi = m / 1609.f; int q = (int)(mi * 4 + 0.5f); if (q < 1) q = 1;
+    int w = q / 4, f = q % 4; const char *fr[4] = { "", "\xbc", "\xbd", "\xbe" };
+    if (w) snprintf(out, n, "%d%s", w, fr[f]); else snprintf(out, n, "%s", fr[f]);
+}
+
+/* ---------------------------------------------------------------- Voronoi field boundaries */
+typedef struct { float x, z; int lab; } pv2;
+static int clip_poly(pv2 *P, int n, float nx, float nz, float d, int lab, pv2 *out) {   /* keep nx*x + nz*z <= d */
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        pv2 a = P[i], b = P[(i + 1) % n];
+        float da = nx * a.x + nz * a.z - d, db = nx * b.x + nz * b.z - d;
+        if (da <= 0) out[m++] = a;
+        if ((da <= 0) != (db <= 0)) {
+            float t = da / (da - db); pv2 q = { a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, da <= 0 ? lab : a.lab };
+            out[m++] = q;
+        }
+    }
+    return m;
+}
+enum { FB_NONE, FB_HEDGE, FB_WALL, FB_FENCE };
+static int fb_kind(const fseed *a, const fseed *b) {
+    if (a->type == F_WOOD || b->type == F_WOOD) return FB_NONE;
+    int lo = a->a < b->a || (a->a == b->a && a->b < b->b);
+    const fseed *p = lo ? a : b, *q = lo ? b : a;
+    float f = ihf(p->a * 1000 + q->a, p->b * 1000 + q->b, 180);
+    return f < 0.62f ? FB_HEDGE : f < 0.78f ? FB_WALL : f < 0.9f ? FB_FENCE : FB_NONE;
+}
+
+/* ---------------------------------------------------------------- run collection */
+typedef struct { vec3 *p; int n, cap; } prun;
+static void prun_add(prun *r, vec3 p) { if (r->n == r->cap) { r->cap = r->cap ? r->cap * 2 : 64; r->p = realloc(r->p, sizeof(vec3) * r->cap); } r->p[r->n++] = p; }
+static void emit_run(chunk *c, prun *r, int kind, float H, uint32_t seed, int lod) {
+    if (r->n >= 2) {
+        if (kind == B_HEDGE) { BR.layer = L_HEDGE; BR.mat = M_HEDGE; hedge_run(c, r->p, r->n, H, 0.95f, seed, lod, !lod); }
+        else if (kind == B_WALL) wall_run(r->p, r->n, 1.25f, lod, seed, 0.38f, 0.24f);
+        else if (kind == B_LOWWALL) wall_run(r->p, r->n, 0.85f, lod, seed, 0.3f, 0.22f);
+        else if (kind == B_FENCE) fence_run(r->p, r->n, lod);
+    }
+    r->n = 0;
+}
+static int in_chunk(double x, double z) { return x >= CX0 && x < CX0 + CHUNK && z >= CZ0 && z < CZ0 + CHUNK; }
+
+/* hedge, field-edge and verge obstructions shared by roadside and field boundaries */
+static int blocked(const hood *H, const house *hs, int nh, double x, double z, int vill) {
+    for (int l = 0; l < H->nlake; l++) if (lake_rn(H, l, x, z) < 1.3f) return 1;
+    float shw; if (stream_near(H, x, z, 8, 0, &shw) < shw + 2.5f) return 1;
+    if (house_block(hs, nh, x, z, 1.5f)) return 1;
+    for (int k = 0; k < H->nnode; k++) { double dx = x - H->node[k].x, dz = z - H->node[k].z; float r = 4 + 0 * vill; (void)r; }
+    return 0;
+}
+
+static void build_chunk(chunk *c) {
+    CX0 = c->cx * CHUNK; CZ0 = c->cz * CHUNK;
+    double x0 = CX0, z0 = CZ0, x1 = x0 + CHUNK, z1 = z0 + CHUNK;
+    int lod = c->lod;
+    hood H; hood_get(&H, x0 - 60, z0 - 60, x1 + 60, z1 + 60);
+    RS = ihash(c->cx, c->cz, 7) | 1;
+    /* village houses near this chunk */
+    static __thread house hs[MAXH * 4]; int nh = 0;
+    for (int k = 0; k < H.nnode; k++) if (H.node[k].village) {
+        int ni = ifloor(H.node[k].x / MACRO), nj = ifloor(H.node[k].z / MACRO);
+        if (fabs(H.node[k].x - (x0 + 32)) > 260 || fabs(H.node[k].z - (z0 + 32)) > 260) continue;
+        nh += village_houses(&H, &H.node[k], ni, nj, hs + nh);
+        if (nh > MAXH * 3) break;
+    }
+    /* ---- terrain ---- */
+    int N = lod ? 16 : 32; float st = (float)(CHUNK / N);
+    c->tn = N; c->ntv = (N + 1) * (N + 1); c->tv = malloc(sizeof(TV) * c->ntv);
+    int G = N + 3;
+    float *hg = malloc(sizeof(float) * G * G);
+    gsample *gsv = malloc(sizeof(gsample) * (N + 1) * (N + 1));
+    for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) {
+        double x = x0 + (i - 1) * st, z = z0 + (j - 1) * st;
+        gsample gs;
+        hg[j * G + i] = ground_h(&H, x, z, &gs);
+        if (i >= 1 && j >= 1 && i <= N + 1 && j <= N + 1) gsv[(j - 1) * (N + 1) + (i - 1)] = gs;
+    }
+    c->lo[0] = 0; c->lo[2] = 0; c->hi[0] = (float)CHUNK; c->hi[2] = (float)CHUNK; c->lo[1] = 1e9f; c->hi[1] = -1e9f;
+    for (int j = 0; j <= N; j++) for (int i = 0; i <= N; i++) {
+        TV *t = &c->tv[j * (N + 1) + i];
+        float h = hg[(j + 1) * G + i + 1];
+        float hx = hg[(j + 1) * G + i + 2] - hg[(j + 1) * G + i], hz = hg[(j + 2) * G + i + 1] - hg[j * G + i + 1];
+        vec3 n = v3_norm(v3(-hx, 2 * st, -hz));
+        t->p[0] = i * st; t->p[1] = h; t->p[2] = j * st;
+        t->n[0] = (int8_t)(n.x * 127); t->n[1] = (int8_t)(n.y * 127); t->n[2] = (int8_t)(n.z * 127); t->n[3] = 0;
+        gsample *g = &gsv[j * (N + 1) + i];
+        double x = x0 + i * st, z = z0 + j * st;
+        t->a[0] = (uint8_t)clampf(g->road_d * 10, 0, 255);
+        t->a[1] = g->water == 2 ? 255 : g->water == 1 ? 200 : (uint8_t)(g->bank * 150);
+        t->a[2] = 0;
+        float ao = 0;
+        rhit rr;
+        if (g->road_d < 12 && road_near(&H, x, z, 20, &rr)) {
+            rside rs = roadside(rr.e, rr.lat > 0 ? 1 : -1, rr.s);
+            if (rs.kind == B_HEDGE || rs.kind == B_WALL) { float hd = fabsf(road_edge_dist(&rr) - rs.verge - 0.9f); ao = expf(-hd * hd * 0.25f) * (rs.kind == B_HEDGE ? 1 : 0.6f); }
+        }
+        if (near_village(&H, x, z, 110)) t->a[2] = 255;
+        t->a[3] = (uint8_t)(ao * 255);
+        c->lo[1] = fminf(c->lo[1], h); c->hi[1] = fmaxf(c->hi[1], h);
+    }
+    free(hg); free(gsv);
+
+    /* ---- roads ---- */
+    BR.m = &c->rm; br_reset();
+    for (int q = 0; q < H.nroad; q++) {
+        redge *e = H.road[q];
+        float t0 = edge_trim0(e), t1 = e->len - edge_trim1(e);
+        int sub = lod ? 1 : 2;
+        for (int k = 0; k < e->np - 1; k++) {
+            double mx = e->ox + (e->px[k] + e->px[k + 1]) * 0.5, mz = e->oz + (e->pz[k] + e->pz[k + 1]) * 0.5;
+            if (!in_chunk(mx, mz)) continue;
+            float sa = e->ps[k], sb = e->ps[k + 1];
+            if (sb <= t0 || sa >= t1) continue;
+            sa = fmaxf(sa, t0); sb = fminf(sb, t1);
+            for (int ss = 0; ss < sub; ss++) {
+                float s0 = sa + (sb - sa) * ss / sub, s1 = sa + (sb - sa) * (ss + 1) / sub;
+                enum { NC = 7 };
+                vec3 row[2][NC]; float us[2][NC];
+                for (int r = 0; r < 2; r++) {
+                    float s = r ? s1 : s0, x, z, h, tx, tz; edge_at(e, s, &x, &z, &h, &tx, &tz);
+                    float bs, bay = edge_bay(e, s, &bs);
+                    float L = -(e->hw + (bs < 0 ? bay : 0)), Rr = e->hw + (bs > 0 ? bay : 0);
+                    float u[NC] = { L - 0.4f, L, -e->hw * 0.5f, 0, e->hw * 0.5f, Rr, Rr + 0.4f };
+                    for (int k2 = 0; k2 < NC; k2++) {
+                        float uu = u[k2]; float y = h + 0.0f;
+                        if (k2 == 0 || k2 == NC - 1) y -= 0.3f; else if (fabsf(uu) < e->hw) y += 0.04f * (1 - (uu / e->hw) * (uu / e->hw));
+                        /* left is +u: (tz, -tx) -> right-handed with y up: facing +z, left is +x */
+                        row[r][k2] = LP(e->ox + x + tz * uu, y, e->oz + z - tx * uu); us[r][k2] = uu;
+                    }
+                }
+                for (int k2 = 0; k2 < NC - 1; k2++) {
+                    vec3 a = row[0][k2], b = row[0][k2 + 1], cc = row[1][k2 + 1], d = row[1][k2];
+                    vec3 n = v3_norm(v3_cross(v3_sub(d, a), v3_sub(b, a)));
+                    if (n.y < 0) n = v3_scale(n, -1);
+                    BR.col = v3(e->type ? 1.0f : 0.0f, e->grass_mid ? 1.0f : 0.0f, 0); BR.layer = L_TARMAC; BR.mat = 0; BR.emis = e->hw / 4.0f;
+                    float ua = us[0][k2], ub = us[0][k2 + 1], uc = us[1][k2 + 1], ud = us[1][k2];
+                    vert(a, n, ua, s0, BR.col); vert(cc, n, uc, s1, BR.col); vert(b, n, ub, s0, BR.col);
+                    vert(a, n, ua, s0, BR.col); vert(d, n, ud, s1, BR.col); vert(cc, n, uc, s1, BR.col);
+                }
+            }
+        }
+    }
+    /* junction aprons */
+    for (int k = 0; k < H.nnode; k++) {
+        rnode *nd = &H.node[k];
+        if (!in_chunk(nd->x, nd->z)) continue;
+        int ni = ifloor(nd->x / MACRO), nj = ifloor(nd->z / MACRO);
+        float r = junction_r(ni, nj) + 0.6f;
+        enum { NR = 32 };
+        vec3 rim[NR]; float rh[NR];
+        for (int a = 0; a < NR; a++) {
+            float an = TAU * a / NR; double x = nd->x + cosf(an) * r, z = nd->z + sinf(an) * r;
+            rhit rr; rh[a] = road_near(&H, x, z, r + 4, &rr) ? rr.h : nd->h;
+            rim[a] = LP(x, rh[a] + 0.05f, z);
+        }
+        vec3 ctr = LP(nd->x, nd->h + 0.07f, nd->z);
+        BR.col = v3(0, 0, 1); BR.layer = L_TARMAC; BR.mat = 0; BR.emis = 0;
+        for (int a = 0; a < NR; a++) {
+            vec3 p0 = rim[a], p1 = rim[(a + 1) % NR];
+            vec3 m0 = v3_lerp(ctr, p0, 0.6f), m1 = v3_lerp(ctr, p1, 0.6f); m0.y = ctr.y + (p0.y - ctr.y) * 0.6f; m1.y = ctr.y + (p1.y - ctr.y) * 0.6f;
+            vec3 up = v3(0, 1, 0);
+            #define JV(P) vert(P, up, (float)((P).x + CX0) * 0.25f, (float)((P).z + CZ0) * 0.25f, BR.col)
+            JV(ctr); JV(m1); JV(m0);
+            JV(m0); JV(m1); JV(p1); JV(m0); JV(p1); JV(p0);
+            vec3 s0 = v3(p0.x + (p0.x - ctr.x) * 0.03f, p0.y - 0.35f, p0.z + (p0.z - ctr.z) * 0.03f), s1 = v3(p1.x + (p1.x - ctr.x) * 0.03f, p1.y - 0.35f, p1.z + (p1.z - ctr.z) * 0.03f);
+            JV(p0); JV(p1); JV(s1); JV(p0); JV(s1); JV(s0);
+            #undef JV
+        }
+        /* fingerpost and place names */
+        int ei[4], ej[4], ed[4], ae[4]; int ne = node_roads(ni, nj, ei, ej, ed, ae);
+        float ang[4]; int na = 0; char txt[96] = ""; int tl = 0;
+        for (int q = 0; q < ne; q++) {
+            redge *e = 0; for (int w = 0; w < H.nroad; w++) if (H.road[w]->i == ei[q] && H.road[w]->j == ej[q] && H.road[w]->dir == ed[q]) e = H.road[w];
+            if (!e) continue;
+            float tx, tz; edge_at(e, ae[q] ? e->len - 8 : 8, 0, 0, 0, &tx, &tz); if (ae[q]) { tx = -tx; tz = -tz; }
+            ang[na++] = atan2f(tx, tz);
+            int oi = ae[q] ? ei[q] : (ed[q] == 0 ? ei[q] + 1 : ei[q]), oj = ae[q] ? ej[q] : (ed[q] == 0 ? ej[q] : ej[q] + 1);
+            char nm[48], mi[8]; node_name(oi, oj, nm, sizeof nm); miles(e->len, mi, sizeof mi);
+            if (tl < 80) tl += snprintf(txt + tl, sizeof txt - tl, "%s%s %s", tl ? "   " : "", nm, mi);
+        }
+        if (na >= 2) {
+            /* stand the post in the widest gap between roads */
+            float best = -1, ba = 0;
+            for (int q = 0; q < na; q++) for (int w = 0; w < na; w++) if (q != w) {
+                float d = ang[w] - ang[q]; while (d <= 0) d += TAU;
+                int mid = 1; for (int o = 0; o < na; o++) if (o != q && o != w) { float d2 = ang[o] - ang[q]; while (d2 <= 0) d2 += TAU; if (d2 < d) mid = 0; }
+                if (mid && d > best) { best = d; ba = ang[q] + d * 0.5f; }
+            }
+            double px = nd->x + sinf(ba) * (r + 1.5f), pz = nd->z + cosf(ba) * (r + 1.5f);
+            BR.m = &c->wm;
+            finger_post(LP(px, ground_h(&H, px, pz, 0), pz), ang, na);
+            BR.m = &c->rm;
+        }
+        if (c->nsign < 4) { c->sign[c->nsign].x = ctr.x; c->sign[c->nsign].y = ctr.y; c->sign[c->nsign].z = ctr.z; snprintf(c->sign[c->nsign].text, 96, "%s", txt); c->nsign++; }
+    }
+
+    /* ---- roadside hedges, walls, fences, gates, poles, passing-place signs ---- */
+    BR.m = &c->wm; br_reset();
+    prun run = { 0 };
+    for (int q = 0; q < H.nroad; q++) {
+        redge *e = H.road[q];
+        float t0 = edge_trim0(e) + 2.5f, t1 = e->len - edge_trim1(e) - 2.5f;
+        float step = lod ? 4.0f : 2.0f;
+        int ns = (int)(e->len / step) + 1;
+        for (int side = -1; side <= 1; side += 2) {
+            int prev_kind = -1; vec3 prev_p = v3(0, 0, 0); int prev_own = 0;
+            run.n = 0; int run_kind = 0;
+            float gate_s = -100; { int gk = 0; (void)gk; }
+            for (int k = 0; k <= ns; k++) {
+                float s = fminf(k * step, e->len);
+                float x, z, h, tx, tz; edge_at(e, s, &x, &z, &h, &tx, &tz);
+                rside rs = roadside(e, side, s);
+                float bs, bay = edge_bay(e, s, &bs); if ((bs > 0) != (side > 0)) bay = 0;
+                float off = e->hw + bay + rs.verge + (rs.kind == B_HEDGE ? 0.95f : rs.kind == B_FENCE ? 0.2f : 0.4f);
+                double px = e->ox + x + tz * side * off, pz = e->oz + z - tx * side * off;
+                int kind = rs.kind;
+                if (s < t0 || s > t1) kind = B_NONE;
+                for (int b = 0; b < e->nbr; b++) if (fabsf(s - e->br[b].s) < 12) kind = B_NONE;
+                int vill = near_village(&H, px, pz, 100);
+                if (vill && kind != B_NONE) kind = B_LOWWALL;
+                if (kind != B_NONE && blocked(&H, hs, nh, px, pz, vill)) kind = B_NONE;
+                /* other roads crossing our verge (near junctions) */
+                if (kind != B_NONE) { rhit rr; if (road_near(&H, px, pz, 12, &rr) && rr.e != e && road_edge_dist(&rr) < 3.0f) kind = B_NONE; }
+                /* field gates */
+                int sg = (int)(s / 95.0f); uint32_t gh = ihash(e->i * 4 + e->dir * 2 + (side > 0), e->j * 977 + sg, 125);
+                float gs = sg * 95.0f + 20 + (gh & 63);
+                int gate = (gh >> 8 & 3) == 0 && (kind == B_HEDGE || kind == B_WALL) && fabsf(s - gs) < 2.2f;
+                if (gate) {
+                    if (fabsf(s - gs) < step * 0.5f + 0.01f && in_chunk(px, pz)) {
+                        float gy = ground_h(&H, px, pz, 0);
+                        double gx = px - tz * side * 0.6, gz = pz + tx * side * 0.6;
+                        gate_at(LP(gx, gy, gz), atan2f(tx, tz) + PI * 0.5f, (gh >> 12) & 1);
+                    }
+                    kind = B_NONE;
+                }
+                vec3 p = LP(px, 0, pz);
+                if (kind != B_NONE) p.y = ground_h(&H, px, pz, 0);
+                /* segment (k-1,k) belongs to the chunk holding its midpoint */
+                int own = 0;
+                if (k > 0 && prev_kind == kind && kind != B_NONE) {
+                    double mx = (p.x + prev_p.x) * 0.5 + CX0, mz = (p.z + prev_p.z) * 0.5 + CZ0;
+                    own = in_chunk(mx, mz);
+                }
+                if (own) { if (!run.n) { prun_add(&run, prev_p); run_kind = kind; } prun_add(&run, p); }
+                else if (run.n) emit_run(c, &run, run_kind, e->hedge_h, ihash(e->i, e->j, 126 + side), lod);
+                /* hedgerow trees, decided on the 4 m lattice */
+                if (kind == B_HEDGE && fmodf(s, 4.0f) < 0.01f && in_chunk(px, pz)) {
+                    uint32_t th = ihash(e->i * 8 + e->dir * 2 + (side > 0), e->j * 4096 + (int)(s / 4), 127);
+                    if ((th & 1023) < 34) tree_add(c, px + tz * side * 0.3, p.y, pz - tx * side * 0.3, 0.8f + ((th >> 10) & 255) / 255.f * 0.45f, ((th >> 18) & 3) == 0 ? T_ASH : ((th >> 18) & 7) == 1 ? T_THORN : ((th >> 20) & 1) ? T_OAK2 : T_OAK, th);
+                }
+                prev_kind = kind; prev_p = p; prev_own = own; (void)prev_own; (void)gate_s;
+            }
+            if (run.n) emit_run(c, &run, run_kind, e->hedge_h, ihash(e->i, e->j, 126 + side), lod);
+        }
+        /* passing-place signs */
+        for (int p = 0; p < e->npp; p++) {
+            float s = e->pp[p].s + 6 * e->pp[p].side;
+            float x, z, h, tx, tz; edge_at(e, s, &x, &z, &h, &tx, &tz);
+            float side = e->pp[p].side, off = e->hw + e->pp[p].hw + 0.5f;
+            double px = e->ox + x + tz * side * off, pz = e->oz + z - tx * side * off;
+            if (in_chunk(px, pz)) sign_post(LP(px, h, pz), atan2f(tx, tz) + (side > 0 ? PI : 0), 1);
+        }
+        /* telegraph poles behind the verge */
+        if (e->poles) {
+            float side = (float)e->poles; rside rs = roadside(e, (int)side, 0);
+            float off = e->hw + rs.verge + 2.6f;
+            vec3 prevtop = v3(0, 0, 0); int have = 0; int prev_in = 0;
+            for (float s = 30; s < e->len - 30; s += 48) {
+                float x, z, h, tx, tz; edge_at(e, s, &x, &z, &h, &tx, &tz);
+                double px = e->ox + x + tz * side * off, pz = e->oz + z - tx * side * off;
+                int skip = 0; for (int b = 0; b < e->nbr; b++) if (fabsf(s - e->br[b].s) < 14) skip = 1;
+                if (blocked(&H, hs, nh, px, pz, 0)) skip = 1;
+                if (skip) continue;
+                float gy = ground_h(&H, px, pz, 0);
+                vec3 p = LP(px, gy, pz); float yaw = atan2f(tx, tz) + PI * 0.5f;
+                int inside = in_chunk(px, pz);
+                if (inside) tpole(p, yaw);
+                vec3 top = v3_add(p, v3(0, 8.0f, 0));
+                if (have && prev_in && !lod) {
+                    vec3 ax = v3(sinf(yaw) * 0.55f, 0, cosf(yaw) * 0.55f);
+                    wire(v3_add(prevtop, ax), v3_add(top, ax), 0.45f); wire(v3_sub(prevtop, ax), v3_sub(top, ax), 0.45f);
+                }
+                prevtop = top; have = 1; prev_in = inside;
+            }
+        }
+        /* humpback bridges owned by the chunk holding the crossing */
+        for (int b = 0; b < e->nbr; b++) if (in_chunk(e->ox + e->br[b].x, e->oz + e->br[b].z)) humpback(e, &e->br[b]);
+    }
+
+    /* ---- field boundaries (Voronoi) ---- */
+    {
+        int a0 = ifloor(x0 / FCELL) - 1, a1 = ifloor(x1 / FCELL) + 1, b0 = ifloor(z0 / FCELL) - 1, b1 = ifloor(z1 / FCELL) + 1;
+        float step = lod ? 4.0f : 2.0f;
+        for (int b = b0; b <= b1; b++) for (int a = a0; a <= a1; a++) {
+            fseed S = fseed_at(a, b);
+            pv2 P[64], Q[64]; int n = 4; float R = (float)FCELL * 2.5f;
+            P[0] = (pv2){ -R, -R, -1 }; P[1] = (pv2){ R, -R, -1 }; P[2] = (pv2){ R, R, -1 }; P[3] = (pv2){ -R, R, -1 };
+            fseed NB[25]; int nn = 0;
+            for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) {
+                if (!dx && !dy) continue;
+                fseed T = fseed_at(a + dx, b + dy); NB[nn] = T;
+                float mx = (float)((T.x - S.x) * 0.5), mz = (float)((T.z - S.z) * 0.5);
+                float l = sqrtf(mx * mx + mz * mz); float nx = mx / l, nz = mz / l;
+                n = clip_poly(P, n, nx, nz, l, nn, Q); memcpy(P, Q, sizeof(pv2) * n); nn++;
+            }
+            for (int i = 0; i < n; i++) {
+                pv2 A = P[i], B = P[(i + 1) % n];
+                if (B.lab < 0) continue;
+                fseed *T = &NB[B.lab];
+                if (T->a < a || (T->a == a && T->b < b)) continue;   /* each shared edge once */
+                int kind = fb_kind(&S, T);
+                if (kind == FB_NONE) continue;
+                double ax = S.x + A.x, az = S.z + A.z, bx = S.x + B.x, bz = S.z + B.z;
+                /* clip the edge to this chunk */
+                double t0 = 0, t1 = 1, dx = bx - ax, dz = bz - az;
+                double pp[4] = { -dx, dx, -dz, dz }, qq[4] = { ax - x0, x1 - ax, az - z0, z1 - az }; int ok = 1;
+                for (int w = 0; w < 4 && ok; w++) {
+                    if (fabs(pp[w]) < 1e-9) { if (qq[w] < 0) ok = 0; continue; }
+                    double t = qq[w] / pp[w]; if (pp[w] < 0) { if (t > t1) ok = 0; else if (t > t0) t0 = t; } else { if (t < t0) ok = 0; else if (t < t1) t1 = t; }
+                }
+                if (!ok || t1 <= t0) continue;
+                double L = sqrt(dx * dx + dz * dz) * (t1 - t0); int ns = (int)ceil(L / step); if (ns < 1) ns = 1;
+                uint32_t sh = ihash(a * 31 + T->a, b * 31 + T->b, 190);
+                int bk = kind == FB_HEDGE ? B_HEDGE : kind == FB_WALL ? B_WALL : B_FENCE;
+                run.n = 0;
+                for (int w = 0; w <= ns; w++) {
+                    double t = t0 + (t1 - t0) * w / ns, px = ax + dx * t, pz = az + dz * t;
+                    int ok2 = 1;
+                    rhit rr; if (road_near(&H, px, pz, 16, &rr) && road_edge_dist(&rr) < 6.5f) ok2 = 0;
+                    if (ok2 && blocked(&H, hs, nh, px, pz, 0)) ok2 = 0;
+                    if (ok2 && near_village(&H, px, pz, 60)) ok2 = 0;
+                    if (ok2) prun_add(&run, LP(px, ground_h(&H, px, pz, 0), pz));
+                    else emit_run(c, &run, bk, 2.0f + (sh & 255) / 255.f * 0.9f, sh, lod);
+                }
+                emit_run(c, &run, bk, 2.0f + (sh & 255) / 255.f * 0.9f, sh, lod);
+                /* hedgerow trees along field hedges on a 4 m lattice of the full edge */
+                if (kind == FB_HEDGE) {
+                    double full = sqrt(dx * dx + dz * dz);
+                    for (int w = (int)(t0 * full / 4); w <= (int)(t1 * full / 4) + 1; w++) {
+                        double t = w * 4 / full; if (t < t0 || t > t1) continue;
+                        double px = ax + dx * t, pz = az + dz * t; if (!in_chunk(px, pz)) continue;
+                        uint32_t th = ihash(a * 64 + T->a, b * 64 + T->b * 4096 + w, 191);
+                        if ((th & 1023) >= 40) continue;
+                        rhit rr; if (road_near(&H, px, pz, 16, &rr) && road_edge_dist(&rr) < 6.5f) continue;
+                        if (blocked(&H, hs, nh, px, pz, 0)) continue;
+                        tree_add(c, px, ground_h(&H, px, pz, 0), pz, 0.85f + ((th >> 10) & 255) / 255.f * 0.5f, ((th >> 18) & 3) == 0 ? T_ASH : ((th >> 20) & 1) ? T_OAK2 : T_OAK, th);
+                    }
+                }
+            }
+            /* parkland oaks in pasture */
+            if ((S.type == F_PASTURE || S.type == F_MEADOW) && (S.h >> 24) < 90) {
+                int nt = 1 + ((S.h >> 20) & 1);
+                for (int k = 0; k < nt; k++) {
+                    uint32_t th = ihash(a, b, 195 + k);
+                    double px = S.x + ((th & 255) / 255.0 - 0.5) * 50, pz = S.z + (((th >> 8) & 255) / 255.0 - 0.5) * 50;
+                    if (!in_chunk(px, pz)) continue;
+                    fseed F = field_at(px, pz); if (F.a != a || F.b != b) continue;
+                    rhit rr; if (road_near(&H, px, pz, 20, &rr) && road_edge_dist(&rr) < 12) continue;
+                    if (blocked(&H, hs, nh, px, pz, 0)) continue;
+                    tree_add(c, px, ground_h(&H, px, pz, 0), pz, 1.15f + ((th >> 16) & 255) / 255.f * 0.35f, T_OAK, th);
+                }
+            }
+        }
+    }
+    /* ---- woods ---- */
+    for (int gz = ifloor(z0 / 9.0); gz * 9.0 < z1; gz++) for (int gx = ifloor(x0 / 9.0); gx * 9.0 < x1; gx++) {
+        uint32_t th = ihash(gx, gz, 200);
+        double px = (gx + 0.1 + 0.8 * (th & 255) / 255.0) * 9.0, pz = (gz + 0.1 + 0.8 * ((th >> 8) & 255) / 255.0) * 9.0;
+        if (!in_chunk(px, pz)) continue;
+        fseed F = field_at(px, pz); if (F.type != F_WOOD) continue;
+        rhit rr; if (road_near(&H, px, pz, 16, &rr) && road_edge_dist(&rr) < 3.5f + ((th >> 16) & 3)) continue;
+        if (blocked(&H, hs, nh, px, pz, 0)) continue;
+        int ty = ((th >> 18) & 7); ty = ty < 3 ? T_OAK : ty < 5 ? T_BEECH : ty < 7 ? T_ASH : T_OAK2;
+        tree_add(c, px, ground_h(&H, px, pz, 0), pz, 0.8f + ((th >> 21) & 255) / 255.f * 0.4f, ty, th);
+    }
+    /* ---- brooks: water surface and willows ---- */
+    BR.m = &c->wa; br_reset();
+    for (int q = 0; q < H.nstream; q++) {
+        redge *e = H.stream[q];
+        for (int k = 0; k < e->np - 1; k++) {
+            double mx = e->ox + (e->px[k] + e->px[k + 1]) * 0.5, mz = e->oz + (e->pz[k] + e->pz[k + 1]) * 0.5;
+            if (!in_chunk(mx, mz)) continue;
+            vec3 r0[2], r1[2];
+            for (int r = 0; r < 2; r++) {
+                int kk = k + r; float x = e->px[kk], z = e->pz[kk];
+                int ka = kk > 0 ? kk - 1 : kk, kb = kk < e->np - 1 ? kk + 1 : kk;
+                float tx = e->px[kb] - e->px[ka], tz = e->pz[kb] - e->pz[ka], tl = sqrtf(tx * tx + tz * tz) + 1e-6f; tx /= tl; tz /= tl;
+                float w = e->hw + 1.4f, y = e->ph[kk] + 0.32f;
+                vec3 *R = r ? r1 : r0;
+                R[0] = LP(e->ox + x + tz * w, y, e->oz + z - tx * w); R[1] = LP(e->ox + x - tz * w, y, e->oz + z + tx * w);
+            }
+            BR.col = v3(1, 1, 1); BR.layer = 0; BR.mat = M_WATER;
+            vec3 up = v3(0, 1, 0);
+            vert(r0[0], up, 0, e->ps[k], BR.col); vert(r1[0], up, 0, e->ps[k + 1], BR.col); vert(r1[1], up, 1, e->ps[k + 1], BR.col);
+            vert(r0[0], up, 0, e->ps[k], BR.col); vert(r1[1], up, 1, e->ps[k + 1], BR.col); vert(r0[1], up, 1, e->ps[k], BR.col);
+            /* willows and alders on the banks */
+            uint32_t th = ihash(e->i, e->j * 1000 + k, 210);
+            if ((th & 255) < 22) {
+                float sd = (th & 256) ? 1.f : -1.f, off = e->hw + 2.5f + ((th >> 9) & 3);
+                float x = e->px[k], z = e->pz[k], tx = e->px[k + 1] - x, tz = e->pz[k + 1] - z, tl = sqrtf(tx * tx + tz * tz) + 1e-6f; tx /= tl; tz /= tl;
+                double px = e->ox + x + tz * sd * off, pz = e->oz + z - tx * sd * off;
+                rhit rr; if (in_chunk(px, pz) && !(road_near(&H, px, pz, 16, &rr) && road_edge_dist(&rr) < 5)) tree_add(c, px, ground_h(&H, px, pz, 0), pz, 0.8f + ((th >> 12) & 255) / 255.f * 0.3f, (th >> 20) & 1 ? T_WILLOW : T_THORN, th);
+            }
+        }
+    }
+    /* lakes: a disc at the water level, a little beyond the shore */
+    for (int l = 0; l < H.nlake; l++) {
+        if (!in_chunk(H.lake[l].x, H.lake[l].z)) continue;
+        enum { NA = 56, NRg = 7 };
+        float ca = cosf(H.lake[l].ang), sa = sinf(H.lake[l].ang);
+        vec3 ring[NRg + 1][NA];
+        for (int r = 0; r <= NRg; r++) for (int a = 0; a < NA; a++) {
+            float th = TAU * a / NA, rn = 1.22f * r / NRg;
+            float wob = 1 + 0.12f * sinf(th * 3 + H.lake[l].ang * 5) + 0.07f * sinf(th * 5 + 1.3f);
+            float u = cosf(th) * H.lake[l].r * wob * rn * H.lake[l].ex, v = sinf(th) * H.lake[l].r * wob * rn;
+            double x = H.lake[l].x + u * ca - v * sa, z = H.lake[l].z + u * sa + v * ca;
+            ring[r][a] = LP(x, H.lake[l].level, z);
+        }
+        BR.col = v3(1, 1, 1); BR.layer = 0; BR.mat = M_WATER; vec3 up = v3(0, 1, 0);
+        for (int r = 0; r < NRg; r++) for (int a = 0; a < NA; a++) {
+            vec3 p0 = ring[r][a], p1 = ring[r][(a + 1) % NA], p2 = ring[r + 1][(a + 1) % NA], p3 = ring[r + 1][a];
+            vert(p0, up, p0.x, p0.z, BR.col); vert(p2, up, p2.x, p2.z, BR.col); vert(p1, up, p1.x, p1.z, BR.col);
+            vert(p0, up, p0.x, p0.z, BR.col); vert(p3, up, p3.x, p3.z, BR.col); vert(p2, up, p2.x, p2.z, BR.col);
+        }
+        /* a few willows on the shore */
+        for (int k = 0; k < 7; k++) {
+            uint32_t th = ihash(l, k, 220 + (int)(H.lake[l].x));
+            float an = TAU * ((th & 1023) / 1023.f);
+            float wob = 1 + 0.12f * sinf(an * 3 + H.lake[l].ang * 5) + 0.07f * sinf(an * 5 + 1.3f);
+            float rn = 1.32f; float u = cosf(an) * H.lake[l].r * wob * rn * H.lake[l].ex, v = sinf(an) * H.lake[l].r * wob * rn;
+            double x = H.lake[l].x + u * ca - v * sa, z = H.lake[l].z + u * sa + v * ca;
+            rhit rr; if (road_near(&H, x, z, 16, &rr) && road_edge_dist(&rr) < 5) continue;
+            CX0 = c->cx * CHUNK; CZ0 = c->cz * CHUNK;
+            tree_add(c, x, ground_h(&H, x, z, 0), z, 0.9f + ((th >> 12) & 255) / 255.f * 0.3f, (th >> 22) & 1 ? T_WILLOW : T_OAK2, th);
+        }
+    }
+    /* ---- cottages ---- */
+    BR.m = &c->wm;
+    for (int k = 0; k < nh; k++) if (in_chunk(hs[k].x, hs[k].z)) {
+        int dup = 0; for (int o = 0; o < k; o++) if (hs[o].x == hs[k].x && hs[o].z == hs[k].z) dup = 1;
+        if (!dup) cottage(&hs[k], lod);
+    }
+    br_reset();
+    free(run.p);
+    /* bounds */
+    mesh *ms[4] = { &c->wm, &c->rm, &c->wa, &c->cm };
+    for (int m = 0; m < 4; m++) for (int i = 0; i < ms[m]->n; i++) {
+        V *v = &ms[m]->v[i];
+        for (int e = 0; e < 3; e++) { c->lo[e] = fminf(c->lo[e], v->p[e]); c->hi[e] = fmaxf(c->hi[e], v->p[e]); }
+    }
+    for (int i = 0; i < c->ntr; i++) { tinst *t = &c->tr[i]; float r = 9 * t->s;
+        c->lo[0] = fminf(c->lo[0], t->x - r); c->hi[0] = fmaxf(c->hi[0], t->x + r); c->lo[2] = fminf(c->lo[2], t->z - r); c->hi[2] = fmaxf(c->hi[2], t->z + r);
+        c->lo[1] = fminf(c->lo[1], t->y); c->hi[1] = fmaxf(c->hi[1], t->y + 22 * t->s); }
+    hood_put(&H);
+}
+

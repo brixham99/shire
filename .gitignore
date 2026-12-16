@@ -1,0 +1,9 @@
+bin/
+obj/
+shots/*
+!shots/shire-tile.png
+*.ppm
+*.mp4
+*.tgz
+assets/preview_*.png
+NOTES.md

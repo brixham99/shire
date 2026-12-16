@@ -1,0 +1,32 @@
+in vec3 vP; in vec3 vN; in vec2 vUV; in vec4 vC; flat in vec4 vM; in float vWind;
+layout(location = 0) out vec4 oC;
+uniform vec4 uPaint; uniform vec4 uLampA; uniform vec4 uLampB; uniform vec4 uMode;
+void main() {
+    vec3 V = normalize(uCam.xyz - vP);
+    vec2 W = vP.xz + uOrg.xy;
+    float t = uCam.w;
+    vec4 n1 = texture(tNoise, W / 7.0 + vec2(t * 0.02, t * 0.013));
+    vec4 n2 = texture(tNoise, W / 2.3 - vec2(t * 0.03, -t * 0.021));
+    float flow = vC.g;   /* streams ripple more */
+    vec2 g = (n1.ba - 0.5) * (0.25 + uWx.w * 0.4) + (n2.ba - 0.5) * (0.12 + flow * 0.3);
+    vec3 N = normalize(vec3(g.x, 1.0, g.y));
+    /* rain rings */
+    if (uWx.y > 0.05) {
+        vec2 c = floor(W * 2.0); float h = hash12(c); float tt = fract(t * 1.1 + h);
+        vec2 f = fract(W * 2.0) - 0.5 + (vec2(hash12(c + 7.0), hash12(c + 3.0)) - 0.5) * 0.4;
+        float r = length(f); float ring = sin((r - tt * 0.5) * 60.0) * smoothstep(0.5, 0.0, r) * (1.0 - tt) * step(h, uWx.y * 0.7);
+        N = normalize(N + vec3(f.x, 0.0, f.y) * ring * 0.6);
+    }
+    vec3 R = reflect(-V, N);
+    float fr = mix(0.03, 0.85, pow(1.0 - max(dot(N, V), 0.0), 4.0));
+    vec3 deep = vC.r > 0.5 ? vec3(0.03, 0.045, 0.04) : vec3(0.045, 0.05, 0.035);
+    vec3 body = deep * (uSunCol.rgb * max(uSun.y, 0.0) + uSky.rgb) * 1.2;
+    float sh = shadowAt(vP, vec3(0, 1, 0));
+    /* low reflections pick up the far bank (hedges and trees), higher ones the sky */
+    vec3 bank = vec3(0.035, 0.05, 0.03) * (uSky.rgb * 1.4 + uSunCol.rgb * 0.25 * max(uSun.y, 0.0));
+    vec3 refl = mix(bank, skyCol(R) * vec3(0.85, 0.92, 1.0), smoothstep(0.015, 0.16, R.y + g.x * 0.05));
+    vec3 H = normalize(uSun.xyz + V);
+    float sp = pow(max(dot(N, H), 0.0), 400.0) * 10.0 * sh;
+    vec3 col = mix(body, refl, fr) + uSunCol.rgb * sp + headlights(vP, N) * 0.05;
+    oC = vec4(fogApply(col, vP, V), 1.0);
+}
