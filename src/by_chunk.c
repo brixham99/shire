@@ -101,57 +101,90 @@ static vec3 hedge_col(uint32_t h, float n) {
     const int *c = P[h % 6]; float k = 0.82f + 0.36f * n;
     return v3(c[0] / 255.f * k, c[1] / 255.f * k, c[2] / 255.f * k);
 }
-/* a run of hedge along local points (x, ground y, z): superellipse section, lumpy, tapered ends */
+/* a run of hedge along local points (x, ground y, z): dense solid superellipse, outward CCW, rounded solid end caps */
+static void hedge_cap(const vec3 *R, const vec3 *N, const float *Varc, int NS, vec3 base, vec3 dir, float hh, float ww, float u, vec3 col, int flip) {
+    /* 2-ring rounded dome cap reaching all the way into the ground (-0.38m) so you can never see inside from any angle */
+    vec3 mid[11], midN[11];
+    vec3 ctr = v3_add(base, v3(0, hh * 0.36f, 0));
+    vec3 tip = v3_add(ctr, v3_scale(dir, ww * 0.80f));
+    vec3 tipBot = v3_add(base, v3_add(v3_scale(dir, ww * 0.52f), v3(0, -0.38f, 0)));
+    for (int k = 0; k < NS; k++) {
+        vec3 off = v3_sub(R[k], ctr);
+        mid[k] = v3_add(ctr, v3_add(v3_scale(off, 0.58f), v3_scale(dir, ww * 0.46f)));
+        if (k == 0 || k == NS - 1) mid[k].y = base.y - 0.38f;
+        midN[k] = v3_norm(v3_add(v3_scale(N[k], 0.60f), v3_scale(dir, 0.80f)));
+    }
+    vec3 tipN = dir;
+    float du = flip ? 0.28f : -0.28f;
+    for (int k = 0; k < NS - 1; k++) {
+        float v0 = Varc[k], v1 = Varc[k + 1];
+        float hfrac = sinf(PI * ((k + 0.5f) / (NS - 1)));
+        vec3 c0 = v3_scale(col, 0.72f + 0.30f * hfrac);
+        if (!flip) {
+            vert(R[k], N[k], u, v0, c0); vert(mid[k], midN[k], u + du, v0, c0); vert(mid[k + 1], midN[k + 1], u + du, v1, c0);
+            vert(R[k], N[k], u, v0, c0); vert(mid[k + 1], midN[k + 1], u + du, v1, c0); vert(R[k + 1], N[k + 1], u, v1, c0);
+            vert(mid[k], midN[k], u + du, v0, c0); vert(tip, tipN, u + du * 2, Varc[NS / 2], c0); vert(mid[k + 1], midN[k + 1], u + du, v1, c0);
+        } else {
+            vert(R[k], N[k], u, v0, c0); vert(R[k + 1], N[k + 1], u, v1, c0); vert(mid[k + 1], midN[k + 1], u + du, v1, c0);
+            vert(R[k], N[k], u, v0, c0); vert(mid[k + 1], midN[k + 1], u + du, v1, c0); vert(mid[k], midN[k], u + du, v0, c0);
+            vert(mid[k], midN[k], u + du, v0, c0); vert(mid[k + 1], midN[k + 1], u + du, v1, c0); vert(tip, tipN, u + du * 2, Varc[NS / 2], c0);
+        }
+    }
+    /* lower front skirt from mid[0] and mid[NS-1] to tipBot and tip so there is zero gap at ground level */
+    vec3 cBot = v3_scale(col, 0.70f);
+    if (!flip) {
+        vert(mid[0], midN[0], u + du, 0.0f, cBot); vert(tipBot, dir, u + du * 1.5f, 0.0f, cBot); vert(tip, tipN, u + du * 2, 0.5f, cBot);
+        vert(tipBot, dir, u + du * 1.5f, 0.0f, cBot); vert(mid[NS - 1], midN[NS - 1], u + du, 0.0f, cBot); vert(tip, tipN, u + du * 2, 0.5f, cBot);
+    } else {
+        vert(mid[0], midN[0], u + du, 0.0f, cBot); vert(tip, tipN, u + du * 2, 0.5f, cBot); vert(tipBot, dir, u + du * 1.5f, 0.0f, cBot);
+        vert(tipBot, dir, u + du * 1.5f, 0.0f, cBot); vert(tip, tipN, u + du * 2, 0.5f, cBot); vert(mid[NS - 1], midN[NS - 1], u + du, 0.0f, cBot);
+    }
+}
 static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t seed, int lod, int cards) {
+    (void)c; (void)cards;
     if (n < 2) return;
-    int NS = lod ? 5 : 9;
+    int NS = lod ? 5 : 11;
     float len = 0;
-    vec3 prevR[9], prevN[9]; float prevU = 0;
+    vec3 prevR[11], prevN[11]; float prevV[11]; float prevU = 0;
     for (int i = 0; i < n; i++) {
         vec3 a = P[i > 0 ? i - 1 : 0], b = P[i < n - 1 ? i + 1 : n - 1];
         float tx = b.x - a.x, tz = b.z - a.z, tl = sqrtf(tx * tx + tz * tz) + 1e-6f; tx /= tl; tz /= tl;
         vec3 side = v3(-tz, 0, tx);
         if (i) len += sqrtf((P[i].x - P[i - 1].x) * (P[i].x - P[i - 1].x) + (P[i].z - P[i - 1].z) * (P[i].z - P[i - 1].z));
-        float endf = fminf(len, 0); (void)endf;
-        vec3 R[9], N[9];
+        vec3 R[11], N[11]; float Varc[11];
         double gx = P[i].x + CX0, gz = P[i].z + CZ0;
         float lump = (float)vnd(gx / 3.1, gz / 3.1, seed % 89 + 300);
-        float hh = H * (0.85f + 0.3f * (float)vnd(gx / 7.0, gz / 7.0, 301));
-        float ww = W * (0.85f + 0.3f * lump);
+        float hh = H * (0.86f + 0.28f * (float)vnd(gx / 6.5, gz / 6.5, 301));
+        float ww = W * (0.88f + 0.26f * lump);
+        float end_scale = (i == 0 || i == n - 1) ? 0.90f : 1.0f;
+        hh *= end_scale; ww *= end_scale;
         for (int k = 0; k < NS; k++) {
             float th = PI * ((float)k / (NS - 1) - 0.5f), sn = sinf(th), cs = cosf(th);
-            float lx = (sn < 0 ? -1 : 1) * powf(fabsf(sn), 0.55f) * ww, ly = powf(fabsf(cs), 0.45f) * hh;
-            float nz = (float)vnd(gx / 1.3 + k * 0.7, gz / 1.3 + ly, 302) - 0.5f;
-            float disp = nz * 0.35f * (k > 0 && k < NS - 1);
-            vec3 nn = v3_norm(v3_add(v3_scale(side, sn * 1.2f), v3(0, cs, 0)));
-            R[k] = v3_add(P[i], v3_add(v3_scale(side, lx), v3(0, ly - (k == 0 || k == NS - 1 ? 0.3f : 0), 0)));
+            float lx = (sn < 0 ? -1 : 1) * powf(fabsf(sn), 0.60f) * ww;
+            float ly = powf(fabsf(cs), 0.48f) * hh;
+            float nz1 = (float)vnd(gx / 1.4 + k * 0.65, gz / 1.4 + ly * 0.9, 302) - 0.5f;
+            float nz2 = (float)vnd(gx / 0.7 + k * 1.1, gz / 0.7 + ly * 1.5, 305) - 0.5f;
+            float disp = (nz1 * 0.26f + nz2 * 0.12f) * (k > 0 && k < NS - 1);
+            vec3 nn = v3_norm(v3_add(v3_scale(side, sn * 1.15f), v3(0, cs + nz2 * 0.25f, 0)));
+            R[k] = v3_add(P[i], v3_add(v3_scale(side, lx), v3(0, ly - (k == 0 || k == NS - 1 ? 0.38f : 0), 0)));
             R[k] = v3_add(R[k], v3_scale(nn, disp));
             N[k] = nn;
+            Varc[k] = k == 0 ? 0.0f : Varc[k - 1] + v3_len(v3_sub(R[k], R[k - 1])) / 1.75f;
         }
-        float u = len / 2.5f;
+        float u = len / 1.75f;
+        float n0 = (float)vnd(gx / 4.0, gz / 4.0, 303);
+        vec3 baseCol = hedge_col(seed + (int)(len / 8), n0);
+        if (i == 0) hedge_cap(R, N, Varc, NS, P[0], v3(-tx, 0, -tz), hh, ww, u, baseCol, 0);
         if (i) for (int k = 0; k < NS - 1; k++) {
-            float v0 = (float)k / (NS - 1) * hh, v1 = (float)(k + 1) / (NS - 1) * hh;
-            float n0 = (float)vnd(gx / 4.0, gz / 4.0 + k, 303);
-            BR.col = hedge_col(seed + (int)(len / 9), n0);
-            vert(prevR[k], prevN[k], prevU, v0, BR.col); vert(R[k], N[k], u, v0, BR.col); vert(R[k + 1], N[k + 1], u, v1, BR.col);
-            vert(prevR[k], prevN[k], prevU, v0, BR.col); vert(R[k + 1], N[k + 1], u, v1, BR.col); vert(prevR[k + 1], prevN[k + 1], prevU, v1, BR.col);
+            float nk = (float)vnd(gx / 3.5, gz / 3.5 + k * 0.7, 303);
+            float hfrac = sinf(PI * ((k + 0.5f) / (NS - 1)));
+            float ao = 0.72f + 0.34f * hfrac;
+            BR.col = v3_scale(hedge_col(seed + (int)(len / 8), nk), ao);
+            vert(prevR[k], prevN[k], prevU, prevV[k], BR.col); vert(prevR[k + 1], prevN[k + 1], prevU, prevV[k + 1], BR.col); vert(R[k + 1], N[k + 1], u, Varc[k + 1], BR.col);
+            vert(prevR[k], prevN[k], prevU, prevV[k], BR.col); vert(R[k + 1], N[k + 1], u, Varc[k + 1], BR.col); vert(R[k], N[k], u, Varc[k], BR.col);
         }
-        /* leafy fringe: cards standing out of the top and shoulders */
-        if (cards && (i & 1) == 0) {
-            mesh *save = BR.m; BR.m = &c->cm; int sl = BR.layer, sm = BR.mat; BR.layer = L_TREELEAF; BR.mat = M_CARD; BR.wind = 0.5f;
-            for (int q = 0; q < 3; q++) {
-                int k = q == 0 ? NS / 2 : q == 1 ? 1 + (NS - 2) / 4 : NS - 2 - (NS - 2) / 4;
-                uint32_t hq = ihash((int)(gx * 3), (int)(gz * 3) + q, 304);
-                vec3 o = v3_scale(N[k], 0.05f + 0.15f * ((hq & 255) / 255.f));
-                vec3 up = v3_scale(v3_norm(v3_add(N[k], v3(0, 0.5f, 0))), 0.5f + ((hq >> 8) & 255) / 255.f * 0.25f);
-                vec3 base = v3_add(R[k], v3_sub(o, v3_scale(up, 0.55f)));
-                vec3 sd = v3_scale(v3(tx, 0, tz), 0.95f);
-                BR.col = v3_scale(hedge_col(seed + (int)(len / 9), 0.5f), 1.05f);
-                card(base, up, sd, ((hq >> 16) & 1) ? 0 : 2, N[k]);
-            }
-            BR.m = save; BR.layer = sl; BR.mat = sm; BR.wind = 0;
-        }
-        memcpy(prevR, R, sizeof R); memcpy(prevN, N, sizeof N); prevU = u;
+        if (i == n - 1) hedge_cap(R, N, Varc, NS, P[n - 1], v3(tx, 0, tz), hh, ww, u, baseCol, 1);
+        memcpy(prevR, R, sizeof R); memcpy(prevN, N, sizeof N); memcpy(prevV, Varc, sizeof Varc); prevU = u;
     }
 }
 static void wall_run(const vec3 *P, int n, float H, int lod, uint32_t seed, float wb, float wt) {
@@ -163,37 +196,56 @@ static void wall_run(const vec3 *P, int n, float H, int lod, uint32_t seed, floa
         float tx = b.x - a.x, tz = b.z - a.z, tl = sqrtf(tx * tx + tz * tz) + 1e-6f; tx /= tl; tz /= tl;
         vec3 sd = v3(-tz, 0, tx);
         if (i) len += sqrtf((P[i].x - P[i - 1].x) * (P[i].x - P[i - 1].x) + (P[i].z - P[i - 1].z) * (P[i].z - P[i - 1].z));
-        float hh = H * (0.94f + 0.12f * (float)vnd((P[i].x + CX0) / 2.3, (P[i].z + CZ0) / 2.3, seed % 77 + 310));
-        vec3 Q[4] = { v3_add(P[i], v3_add(v3_scale(sd, -wb), v3(0, -0.3f, 0))), v3_add(P[i], v3_add(v3_scale(sd, -wt), v3(0, hh, 0))),
-                      v3_add(P[i], v3_add(v3_scale(sd, wt), v3(0, hh, 0))), v3_add(P[i], v3_add(v3_scale(sd, wb), v3(0, -0.3f, 0))) };
+        float hh = H * (0.94f + 0.10f * (float)vnd((P[i].x + CX0) / 2.3, (P[i].z + CZ0) / 2.3, seed % 77 + 310));
+        vec3 Q[4] = { v3_add(P[i], v3_add(v3_scale(sd, -wb), v3(0, -0.45f, 0))), v3_add(P[i], v3_add(v3_scale(sd, -wt), v3(0, hh, 0))),
+                      v3_add(P[i], v3_add(v3_scale(sd, wt), v3(0, hh, 0))), v3_add(P[i], v3_add(v3_scale(sd, wb), v3(0, -0.45f, 0))) };
         vec3 Nn[4] = { v3_norm(v3_add(v3_scale(sd, -1), v3(0, 0.15f, 0))), v3(0, 1, 0), v3(0, 1, 0), v3_norm(v3_add(sd, v3(0, 0.15f, 0))) };
         float u = len / 2.0f;
+        /* solid outward-facing end cap at start (-T) */
+        if (i == 0) {
+            vec3 en = v3(-tx, 0, -tz); BR.col = v3(0.76f, 0.73f, 0.68f);
+            vert(Q[0], en, 0, hh / 2, BR.col); vert(Q[3], en, 0.5f, hh / 2, BR.col); vert(Q[2], en, 0.4f, 0, BR.col);
+            vert(Q[0], en, 0, hh / 2, BR.col); vert(Q[2], en, 0.4f, 0, BR.col); vert(Q[1], en, 0.1f, 0, BR.col);
+            br_place(P[0].x, P[0].y, P[0].z, atan2f(tx, tz), 1);
+            BR.col = v3(0.74f, 0.71f, 0.65f);
+            box(v3(-wb * 1.04f, -0.45f, -0.18f), v3(wb * 1.04f, hh + 0.14f, 0.18f));
+            br_reset();
+        }
         if (i) {
-            BR.col = v3(0.9f, 0.88f, 0.84f);
-            /* two faces + the top */
+            BR.col = v3(0.80f, 0.77f, 0.72f);
             vert(pa[0], pn[0], pu, hh / 2, BR.col); vert(pa[1], pn[0], pu, 0, BR.col); vert(Q[1], Nn[0], u, 0, BR.col);
             vert(pa[0], pn[0], pu, hh / 2, BR.col); vert(Q[1], Nn[0], u, 0, BR.col); vert(Q[0], Nn[0], u, hh / 2, BR.col);
             vert(pa[3], pn[3], pu, hh / 2, BR.col); vert(Q[2], Nn[3], u, 0, BR.col); vert(pa[2], pn[3], pu, 0, BR.col);
             vert(pa[3], pn[3], pu, hh / 2, BR.col); vert(Q[3], Nn[3], u, hh / 2, BR.col); vert(Q[2], Nn[3], u, 0, BR.col);
-            BR.col = v3(0.8f, 0.78f, 0.74f);
+            BR.col = v3(0.72f, 0.70f, 0.65f);
             vert(pa[1], v3(0, 1, 0), pu, 0.1f, BR.col); vert(pa[2], v3(0, 1, 0), pu, 0.4f, BR.col); vert(Q[2], v3(0, 1, 0), u, 0.4f, BR.col);
             vert(pa[1], v3(0, 1, 0), pu, 0.1f, BR.col); vert(Q[2], v3(0, 1, 0), u, 0.4f, BR.col); vert(Q[1], v3(0, 1, 0), u, 0.1f, BR.col);
-            /* coping: a row of stones on edge */
             if (!lod) {
                 float seg = sqrtf((Q[1].x - pa[1].x) * (Q[1].x - pa[1].x) + (Q[1].z - pa[1].z) * (Q[1].z - pa[1].z));
-                int ns = (int)(seg / 0.32f);
+                int ns = (int)(seg / 0.20f);
+                if (ns < 1 && seg > 0.12f) ns = 1;
                 for (int k = 0; k < ns; k++) {
                     float t = (k + 0.5f) / ns; uint32_t hk = ihash(i, k, seed);
                     vec3 c0 = v3_lerp(v3_scale(v3_add(pa[1], pa[2]), 0.5f), v3_scale(v3_add(Q[1], Q[2]), 0.5f), t);
-                    float sh = 0.16f + (hk & 255) / 255.f * 0.12f, sw = 0.11f + ((hk >> 8) & 255) / 255.f * 0.06f;
-                    float lean = (((hk >> 16) & 255) / 255.f - 0.5f) * 0.4f;
-                    br_place(c0.x, c0.y, c0.z, atan2f(tx, tz) + lean, 1);
-                    vec3 so = BR.o; float sc = BR.c, ss = BR.s; (void)so; (void)sc; (void)ss;
-                    BR.col = v3(0.78f + lean * 0.2f, 0.76f, 0.7f);
-                    box(v3(-wt * 0.95f, 0, -sw), v3(wt * 0.95f, sh, sw));
+                    float sh = 0.12f + (hk & 255) / 255.f * 0.065f, sw = seg / (ns * 2.0f) * 0.96f;
+                    float lean = (((hk >> 16) & 255) / 255.f - 0.5f) * 0.18f;
+                    float shade = 0.68f + (((hk >> 8) & 255) / 255.f) * 0.14f;
+                    br_place(c0.x, c0.y - 0.02f, c0.z, atan2f(tx, tz) + lean, 1);
+                    BR.col = v3(shade * 1.03f, shade * 1.0f, shade * 0.93f);
+                    box(v3(-wt * 0.98f, 0, -sw), v3(wt * 0.98f, sh, sw));
                     br_reset();
                 }
             }
+        }
+        /* solid outward-facing end cap at end (+T) */
+        if (i == n - 1) {
+            vec3 en = v3(tx, 0, tz); BR.col = v3(0.76f, 0.73f, 0.68f);
+            vert(Q[3], en, 0, hh / 2, BR.col); vert(Q[0], en, 0.5f, hh / 2, BR.col); vert(Q[1], en, 0.4f, 0, BR.col);
+            vert(Q[3], en, 0, hh / 2, BR.col); vert(Q[1], en, 0.4f, 0, BR.col); vert(Q[2], en, 0.1f, 0, BR.col);
+            br_place(P[n - 1].x, P[n - 1].y, P[n - 1].z, atan2f(tx, tz), 1);
+            BR.col = v3(0.74f, 0.71f, 0.65f);
+            box(v3(-wb * 1.04f, -0.45f, -0.18f), v3(wb * 1.04f, hh + 0.14f, 0.18f));
+            br_reset();
         }
         memcpy(pa, Q, sizeof Q); memcpy(pn, Nn, sizeof Nn); pu = u;
     }
