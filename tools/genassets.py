@@ -443,6 +443,67 @@ def t_treeleaf():
     return pack(c, a, h, 3, ao=np.clip(0.45 + h * 0.8, 0, 1))
 
 
+@layer("PLATE")
+def t_plate():
+    # UK number plates: 4 crisp horizontal bands in a 512x512 atlas
+    # Band 0 (y 0..128):   Model X front white  "OP26 SHR"
+    # Band 1 (y 128..256): Model X rear yellow  "OP26 SHR"
+    # Band 2 (y 256..384): Traffic front white  "GL24 BWD"
+    # Band 3 (y 384..512): Traffic rear yellow  "GL24 BWD"
+    from PIL import ImageDraw, ImageFont
+    img = Image.new("RGB", (S, S), (242, 243, 238))
+    draw = ImageDraw.Draw(img)
+    font_paths = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    ]
+    font = None
+    for fp in font_paths:
+        if os.path.exists(fp):
+            font = ImageFont.truetype(fp, 74)
+            break
+    if font is None:
+        font = ImageFont.load_default()
+
+    bands = [
+        (0,   (246, 247, 242), "OP26 SHR", True),
+        (128, (244, 198, 26),  "OP26 SHR", True),
+        (256, (244, 245, 240), "GL24 BWD", False),
+        (384, (242, 194, 24),  "GL24 BWD", False),
+    ]
+    for y0, bg, text, green_ev in bands:
+        draw.rectangle([0, y0, S - 1, y0 + 127], fill=bg)
+        # crisp thin black outer surround + subtle inner border
+        draw.rectangle([4, y0 + 4, S - 5, y0 + 123], outline=(24, 24, 24), width=4)
+        # UK zero-emission green flash on left edge for the Model X (authentic UK EV plate!)
+        x_start = 10
+        if green_ev:
+            draw.rectangle([8, y0 + 8, 42, y0 + 119], fill=(16, 132, 68))
+            x_start = 46
+        # draw registration slightly condensed/tall like Charles Wright UK plate font
+        # render text on a temp canvas and stretch slightly taller for UK plate proportions
+        tw_box = draw.textbbox((0, 0), text, font=font)
+        tw = tw_box[2] - tw_box[0]
+        th = tw_box[3] - tw_box[1]
+        tmp = Image.new("RGBA", (tw + 20, th + 20), (0, 0, 0, 0))
+        td = ImageDraw.Draw(tmp)
+        td.text((10 - tw_box[0], 10 - tw_box[1]), text, fill=(14, 14, 14, 255), font=font)
+        avail_w = (S - 16) - x_start
+        target_w = min(avail_w - 16, int(tw * 0.96))
+        target_h = 84
+        tmp = tmp.resize((target_w, target_h), Image.LANCZOS)
+        px = x_start + (avail_w - target_w) // 2
+        py = y0 + (128 - target_h) // 2
+        img.paste(tmp, (px, py), tmp)
+        # subtle fixing screw caps
+        for sx in (x_start + 18, S - 26):
+            draw.ellipse([sx - 4, y0 + 60, sx + 4, y0 + 68], fill=(bg[0] - 28, bg[1] - 28, bg[2] - 24), outline=(40, 40, 40))
+
+    alb = np.asarray(img, np.float32) / 255.0
+    h = np.full((S, S), 0.5, np.float32)
+    return pack(alb, 0.22, h, 0.5, ao=np.ones((S, S), np.float32))
+
+
 def main():
     out_a = []; out_d = []; names = []
     only = sys.argv[1:]
