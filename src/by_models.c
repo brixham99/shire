@@ -500,7 +500,7 @@ static void build_modelx(void) {
     box(v3(-0.90f, 0.72f, 0.64f), v3(0.90f, 1.04f, 1.18f));                 /* sculpted black dash */
     /* red bonnet visible ahead of the dash in cockpit view */
     BR.mat = M_PAINT; BR.col = vm->paint;
-    quad_uv(v3(-0.82f, 1.03f, 1.18f), v3(0.82f, 1.03f, 1.18f), v3(0.68f, 0.86f, 2.38f), v3(-0.68f, 0.86f, 2.38f), 0, 0, 1, 1);
+    quad_uv(v3(-0.84f, 1.04f, 1.16f), v3(-0.70f, 0.86f, 2.38f), v3(0.70f, 0.86f, 2.38f), v3(0.84f, 1.04f, 1.16f), 0, 0, 1, 1);
     BR.mat = M_OPAQUE; BR.col = v3(0.04f, 0.042f, 0.046f);
     BR.col = v3(0.32f, 0.24f, 0.18f); box(v3(-0.88f, 0.95f, 0.635f), v3(0.88f, 0.99f, 0.76f));   /* walnut wood trim */
     BR.col = v3(0.04f, 0.042f, 0.046f);

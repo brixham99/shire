@@ -550,7 +550,7 @@ static void camera_update(mgs_input *in, float dt) {
     vec3 cam, look; float fov = 55;
     switch (G.cam_mode) {
     case CAM_CHASE: case CAM_LOW: default: {
-        float dist = G.cam_mode == CAM_LOW ? 5.6f : 7.6f, hgt = G.cam_mode == CAM_LOW ? 1.55f : 2.55f;
+        float dist = G.cam_mode == CAM_LOW ? 5.1f : 7.6f, hgt = G.cam_mode == CAM_LOW ? 1.92f : 2.55f;
         /* follow the road we have driven: the breadcrumb about 'dist' behind */
         float want = G.cyaw_s;
         float yt = G.yaw;
@@ -558,7 +558,7 @@ static void camera_update(mgs_input *in, float dt) {
         if (fabsf(G.speed) < 1.0f) yt = G.yaw;
         float target = yt + G.cam_rev * PI + G.corb_y;
         if (!G.cam_init) want = target;
-        want += wrapf(target - want) * fminf(dt * 2.2f, 1);
+        want += wrapf(target - want) * fminf(dt * (G.cam_mode == CAM_LOW ? 5.0f : 2.6f), 1);
         G.cyaw_s = want;
         if (G.scene && G.sc_dist > 0) {
             want = G.yaw + G.sc_yaw; dist = G.sc_dist; hgt = G.sc_h;
