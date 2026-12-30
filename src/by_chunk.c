@@ -467,7 +467,7 @@ static void humpback(const redge *e, const bridge *b) {
             if (side) quad_uv(inBd, inAd, inA, inB, u1, -inB.y / 1.6f, u0, -inAd.y / 1.6f);
             else quad_uv(inAd, inBd, inB, inA, u0, -inA.y / 1.6f, u1, -inAd.y / 1.6f);
             BR.col = v3(0.74f, 0.71f, 0.65f);
-            if (side) quad_uv(inA, inB, bq, a, u0, 0, u1, 0.35f); else quad_uv(inB, inA, a, bq, u1, 0, u0, 0.35f);
+            if (side) quad_uv(inA, a, bq, inB, u0, 0, u1, 0.35f); else quad_uv(inB, bq, a, inA, u1, 0, u0, 0.35f);
         }
         /* grounded stone end piers */
         for (int en = 0; en < 2; en++) {
