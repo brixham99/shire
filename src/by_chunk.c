@@ -326,13 +326,16 @@ static void cottage(const house *h, int lod) {
     float W = h->w * 0.5f, D = h->d * 0.5f, E = (q >> 20) % 3 == 0 ? 3.0f : 5.2f, pitch = 0.75f + ((q >> 22) & 3) * 0.08f;
     int wall = (q >> 24) % 4, roof = (q >> 26) % 4;
     vec3 wc; int wl;
-    switch (wall) { case 0: wl = L_BRICK; wc = v3(1, 1, 1); break; case 1: wl = L_STONE; wc = v3(1.05f, 0.98f, 0.82f); break; case 2: wl = L_RENDER; wc = v3(1, 1, 1); break; default: wl = L_RENDER; wc = v3(1.0f, 0.93f, 0.82f); }
+    switch (wall) { case 0: wl = L_BRICK; wc = v3(0.95f, 0.92f, 0.90f); break; case 1: wl = L_STONE; wc = v3(0.98f, 0.91f, 0.78f); break; case 2: wl = L_RENDER; wc = v3(0.92f, 0.90f, 0.85f); break; default: wl = L_RENDER; wc = v3(0.95f, 0.88f, 0.76f); }
     int rl = roof == 0 ? L_SLATE : roof == 1 ? L_ROOF : roof == 2 ? L_THATCH : L_SLATE;
     if (roof == 2) { E = 3.4f; pitch = 1.0f; }
     br_place((float)(h->x - CX0), h->y, (float)(h->z - CZ0), h->yaw, 1);
     BR.uvs = 2.5f; BR.layer = wl; BR.mat = M_OPAQUE; BR.col = wc;
-    /* walls with a plinth sunk into the ground */
+    /* walls with a darker stone foundation plinth sunk into the ground */
     box_skip(v3(-W, -1.6f, -D), v3(W, E, D), 8);
+    BR.layer = L_DRYSTONE; BR.col = v3(0.56f, 0.54f, 0.50f);
+    box_skip(v3(-W - 0.05f, -1.6f, -D - 0.05f), v3(W + 0.05f, 0.34f, D + 0.05f), 8);
+    BR.layer = wl; BR.col = wc;
     float rh = D * pitch + 0.2f, ov = 0.35f;
     /* gable triangles */
     for (int s = -1; s <= 1; s += 2) {
@@ -387,10 +390,18 @@ static void cottage(const house *h, int lod) {
                 if (fb > 0) quad_uv(v3(x - ww, y - hh, gz), v3(x + ww, y - hh, gz), v3(x + ww, y + hh, gz), v3(x - ww, y + hh, gz), 0, 0, 1, 1);
                 else quad_uv(v3(x + ww, y - hh, gz), v3(x - ww, y - hh, gz), v3(x - ww, y + hh, gz), v3(x + ww, y + hh, gz), 0, 0, 1, 1);
                 BR.emis = 0; BR.mat = M_OPAQUE;
-                /* glazing bars */
-                BR.layer = L_PLANK; BR.col = v3(0.95f, 0.95f, 0.93f); float bz = z + fb * 0.035f;
+                /* glazing bars + 3D protruding stone sill & lintel */
+                BR.layer = L_PLANK; BR.col = v3(0.92f, 0.92f, 0.89f); float bz = z + fb * 0.035f;
                 if (fb > 0) { quad_uv(v3(x - 0.03f, y - hh, bz), v3(x + 0.03f, y - hh, bz), v3(x + 0.03f, y + hh, bz), v3(x - 0.03f, y + hh, bz), 0, 0, 1, 1);
                               quad_uv(v3(x - ww, y - 0.03f, bz), v3(x + ww, y - 0.03f, bz), v3(x + ww, y + 0.03f, bz), v3(x - ww, y + 0.03f, bz), 0, 0, 1, 1); }
+                BR.layer = L_STONE; BR.col = v3(0.76f, 0.74f, 0.69f);
+                float sz0 = fb > 0 ? D - 0.02f : -D - 0.11f, sz1 = fb > 0 ? D + 0.11f : -D + 0.02f;
+                box(v3(x - ww - 0.12f, y - hh - 0.14f, sz0), v3(x + ww + 0.12f, y - hh - 0.04f, sz1));   /* stone sill */
+                box(v3(x - ww - 0.12f, y + hh + 0.04f, sz0), v3(x + ww + 0.12f, y + hh + 0.15f, sz1));   /* stone lintel */
+            } else {
+                /* simple stone porch hood over the front door */
+                BR.layer = L_SLATE; BR.col = v3(0.45f, 0.47f, 0.50f);
+                box(v3(x - ww - 0.24f, y + hh + 0.06f, D), v3(x + ww + 0.24f, y + hh + 0.18f, D + 0.58f));
             }
             (void)n;
         }
@@ -400,90 +411,95 @@ static void cottage(const house *h, int lod) {
 
 /* stone humpback bridge carrying road e over a brook at arc length s */
 static void humpback(const redge *e, const bridge *b) {
-    BR.layer = L_DRYSTONE; BR.mat = M_OPAQUE; BR.uvs = 1.6f; BR.col = v3(0.9f, 0.86f, 0.78f);
-    float half = 9.0f, wall = e->hw + 0.25f;
-    int N = 18;
-    float bed = b->sh - 0.4f;
-    vec3 pl[19][2], pr[19][2]; float hh[19];
+    BR.layer = L_DRYSTONE; BR.mat = M_OPAQUE; BR.uvs = 1.6f; BR.col = v3(0.82f, 0.78f, 0.71f);
+    float half = 9.2f, wall = e->hw + 0.36f;
+    enum { N = 28 };
+    float bed = b->sh - 0.55f;
+    vec3 pl[N + 1][2], pr[N + 1][2]; float hh[N + 1];
     for (int k = 0; k <= N; k++) {
         float s = b->s - half + 2 * half * k / N;
         float x, z, h, tx, tz; edge_at(e, s, &x, &z, &h, &tx, &tz);
         hh[k] = h;
         for (int side = 0; side < 2; side++) {
             float sg = side ? 1 : -1;
-            float flare = 1 + 0.25f * powf(fabsf((float)k / N * 2 - 1), 3);
+            float flare = 1 + 0.22f * powf(fabsf((float)k / N * 2 - 1), 3);
             vec3 base = LP(e->ox + x - tz * sg * wall * flare, 0, e->oz + z + tx * sg * wall * flare);
             vec3 *P = side ? pr[k] : pl[k];
-            P[0] = v3(base.x, h + 0.95f, base.z);      /* parapet top */
+            P[0] = v3(base.x, h + 0.96f, base.z);      /* parapet top */
             P[1] = v3(base.x, bed, base.z);             /* foot of the spandrel */
         }
     }
-    float ac = b->s, ar = 2.0f;   /* arch radius */
+    float ac = b->s, ar = 2.15f, spring = bed + 0.95f;
     for (int side = 0; side < 2; side++) {
         vec3 (*P)[2] = side ? pr : pl;
         float sg = side ? 1.f : -1.f;
         for (int k = 0; k < N; k++) {
             float s0 = b->s - half + 2 * half * k / N, s1 = b->s - half + 2 * half * (k + 1) / N;
-            /* outer face: parapet top down to the arch / ground; arch opening cut where |s - ac| < ar */
             float bot0 = bed, bot1 = bed;
             float d0 = fabsf(s0 - ac), d1 = fabsf(s1 - ac);
-            if (d0 < ar) bot0 = bed + 1.2f + sqrtf(ar * ar - d0 * d0); if (d1 < ar) bot1 = bed + 1.2f + sqrtf(ar * ar - d1 * d1);
+            if (d0 < ar) bot0 = spring + sqrtf(fmaxf(0.0f, ar * ar - d0 * d0));
+            if (d1 < ar) bot1 = spring + sqrtf(fmaxf(0.0f, ar * ar - d1 * d1));
             vec3 a = P[k][0], bq = P[k + 1][0], c = v3(P[k + 1][1].x, bot1, P[k + 1][1].z), d = v3(P[k][1].x, bot0, P[k][1].z);
             float u0 = s0 / 1.6f, u1 = s1 / 1.6f;
-            if (side) quad_uv(d, c, bq, a, u0, -a.y / 1.6f, u1, -d.y / 1.6f); else quad_uv(c, d, a, bq, u1, -a.y / 1.6f, u0, -d.y / 1.6f);
-            /* parapet: inner face and coping */
-            vec3 in0 = v3_add(P[k][0], v3(0, 0, 0)), in1 = P[k + 1][0];
+            float vtop0 = -a.y / 1.6f, vtop1 = -bq.y / 1.6f, vbot0 = -d.y / 1.6f, vbot1 = -c.y / 1.6f;
+            vec3 nout = v3_norm(v3_cross(v3_sub(bq, a), v3_sub(d, a)));
+            if (!side) nout = v3_scale(nout, -1);
+            BR.col = v3(0.82f, 0.78f, 0.71f);
+            if (side) {
+                vert(d, nout, u0, vbot0, BR.col); vert(c, nout, u1, vbot1, BR.col); vert(bq, nout, u1, vtop1, BR.col);
+                vert(d, nout, u0, vbot0, BR.col); vert(bq, nout, u1, vtop1, BR.col); vert(a, nout, u0, vtop0, BR.col);
+            } else {
+                vert(c, nout, u1, vbot1, BR.col); vert(d, nout, u0, vbot0, BR.col); vert(a, nout, u0, vtop0, BR.col);
+                vert(c, nout, u1, vbot1, BR.col); vert(a, nout, u0, vtop0, BR.col); vert(bq, nout, u1, vtop1, BR.col);
+            }
+            /* parapet inner face & wide stone coping top */
             float x0, z0, x1, z1, t0x, t0z, t1x, t1z;
             edge_at(e, s0, &x0, &z0, 0, &t0x, &t0z); edge_at(e, s1, &x1, &z1, 0, &t1x, &t1z);
-            vec3 inA = LP(e->ox + x0 - t0z * sg * (wall - 0.4f), in0.y, e->oz + z0 + t0x * sg * (wall - 0.4f));
-            vec3 inB = LP(e->ox + x1 - t1z * sg * (wall - 0.4f), in1.y, e->oz + z1 + t1x * sg * (wall - 0.4f));
-            vec3 inAd = v3(inA.x, hh[k] - 0.05f, inA.z), inBd = v3(inB.x, hh[k + 1] - 0.05f, inB.z);
-            if (side) quad_uv(inBd, inAd, inA, inB, u1, -inB.y / 1.6f, u0, -inAd.y / 1.6f); else quad_uv(inAd, inBd, inB, inA, u0, -inA.y / 1.6f, u1, -inAd.y / 1.6f);
-            BR.col = v3(0.82f, 0.8f, 0.74f);
-            if (side) quad_uv(inA, inB, bq, a, 0, 0, 1, 0.3f); else quad_uv(inB, inA, a, bq, 0, 0, 1, 0.3f);
-            BR.col = v3(0.9f, 0.86f, 0.78f);
+            vec3 inA = LP(e->ox + x0 - t0z * sg * (wall - 0.44f), a.y, e->oz + z0 + t0x * sg * (wall - 0.44f));
+            vec3 inB = LP(e->ox + x1 - t1z * sg * (wall - 0.44f), bq.y, e->oz + z1 + t1x * sg * (wall - 0.44f));
+            vec3 inAd = v3(inA.x, hh[k] - 0.12f, inA.z), inBd = v3(inB.x, hh[k + 1] - 0.12f, inB.z);
+            if (side) quad_uv(inBd, inAd, inA, inB, u1, -inB.y / 1.6f, u0, -inAd.y / 1.6f);
+            else quad_uv(inAd, inBd, inB, inA, u0, -inA.y / 1.6f, u1, -inAd.y / 1.6f);
+            BR.col = v3(0.74f, 0.71f, 0.65f);
+            if (side) quad_uv(inA, inB, bq, a, u0, 0, u1, 0.35f); else quad_uv(inB, inA, a, bq, u1, 0, u0, 0.35f);
         }
-        /* end piers */
+        /* grounded stone end piers */
         for (int en = 0; en < 2; en++) {
             int k = en ? N : 0; vec3 t = P[k][0];
-            br_place(t.x, t.y - 0.1f, t.z, 0, 1); BR.col = v3(0.85f, 0.82f, 0.75f);
-            box(v3(-0.32f, -1.2f, -0.32f), v3(0.32f, 0.35f, 0.32f)); br_reset();
-            BR.col = v3(0.9f, 0.86f, 0.78f);
+            br_place(t.x, t.y - 0.1f, t.z, 0, 1); BR.col = v3(0.78f, 0.75f, 0.68f);
+            box(v3(-0.34f, -1.6f, -0.34f), v3(0.34f, 0.34f, 0.34f)); br_reset();
         }
     }
-    /* the arch barrel, under the road, running across it */
-    float x, z, h, tx, tz; edge_at(e, ac, &x, &z, &h, &tx, &tz);
-    int NA = 10;
+    /* arch barrel under the road */
+    int NA = 14;
     for (int k = 0; k < NA; k++) {
         float a0 = PI * k / NA, a1 = PI * (k + 1) / NA;
-        float s0 = ac - cosf(a0) * ar, s1 = ac - cosf(a1) * ar, y0 = bed + 1.2f + sinf(a0) * ar, y1 = bed + 1.2f + sinf(a1) * ar;
+        float s0 = ac - cosf(a0) * ar, s1 = ac - cosf(a1) * ar, y0 = spring + sinf(a0) * ar, y1 = spring + sinf(a1) * ar;
         float px0, pz0, px1, pz1, q0x, q0z, q1x, q1z;
         edge_at(e, s0, &px0, &pz0, 0, &q0x, &q0z); edge_at(e, s1, &px1, &pz1, 0, &q1x, &q1z);
         vec3 A0 = LP(e->ox + px0 + q0z * wall, y0, e->oz + pz0 - q0x * wall), A1 = LP(e->ox + px0 - q0z * wall, y0, e->oz + pz0 + q0x * wall);
         vec3 B0 = LP(e->ox + px1 + q1z * wall, y1, e->oz + pz1 - q1x * wall), B1 = LP(e->ox + px1 - q1z * wall, y1, e->oz + pz1 + q1x * wall);
-        BR.col = v3(0.7f, 0.68f, 0.62f);
-        quad_uv(A0, A1, B1, B0, 0, k * 0.4f, 2 * wall / 1.6f, (k + 1) * 0.4f);
-        quad_uv(B0, B1, A1, A0, 0, k * 0.4f, 2 * wall / 1.6f, (k + 1) * 0.4f);
-        /* the vertical sides under the springing */
+        BR.col = v3(0.60f, 0.58f, 0.52f);
+        quad_uv(A0, A1, B1, B0, 0, k * 0.35f, 2 * wall / 1.6f, (k + 1) * 0.35f);
+        quad_uv(B0, B1, A1, A0, 0, k * 0.35f, 2 * wall / 1.6f, (k + 1) * 0.35f);
         if (k == 0 || k == NA - 1) {
-            float ss = k == 0 ? s0 : s1, yy = k == 0 ? y0 : y1; float qx = k == 0 ? q0x : q1x, qz = k == 0 ? q0z : q1z, ppx = k == 0 ? px0 : px1, ppz = k == 0 ? pz0 : pz1; (void)ss;
+            float yy = k == 0 ? y0 : y1; float qx = k == 0 ? q0x : q1x, qz = k == 0 ? q0z : q1z, ppx = k == 0 ? px0 : px1, ppz = k == 0 ? pz0 : pz1;
             vec3 T0 = LP(e->ox + ppx + qz * wall, yy, e->oz + ppz - qx * wall), T1 = LP(e->ox + ppx - qz * wall, yy, e->oz + ppz + qx * wall);
             vec3 D0 = v3(T0.x, bed, T0.z), D1 = v3(T1.x, bed, T1.z);
             quad_uv(D0, D1, T1, T0, 0, 0, 2, 1); quad_uv(T0, T1, D1, D0, 0, 0, 2, 1);
         }
     }
-    /* keystone voussoir ring on each face */
-    BR.col = v3(0.75f, 0.72f, 0.66f);
+    /* proud stone voussoir arch ring */
+    BR.col = v3(0.72f, 0.69f, 0.62f);
     for (int side = 0; side < 2; side++) {
         float sg = side ? 1.f : -1.f;
-        for (int k = 0; k < 11; k++) {
-            float a = PI * (k + 0.5f) / 11;
-            float s = ac - cosf(a) * (ar + 0.18f), y = bed + 1.2f + sinf(a) * (ar + 0.18f);
+        for (int k = 0; k < 13; k++) {
+            float a = PI * (k + 0.5f) / 13;
+            float s = ac - cosf(a) * (ar + 0.16f), y = spring + sinf(a) * (ar + 0.16f);
             float px, pz, qx, qz; edge_at(e, s, &px, &pz, 0, &qx, &qz);
-            vec3 c = LP(e->ox + px - qz * sg * (wall + 0.05f), y, e->oz + pz + qx * sg * (wall + 0.05f));
+            vec3 c = LP(e->ox + px - qz * sg * (wall + 0.04f), y, e->oz + pz + qx * sg * (wall + 0.04f));
             br_place(c.x, c.y, c.z, atan2f(qx, qz), 1);
-            /* rotate stone along the arch: approximate with a small box */
-            box(v3(-0.08f, -0.2f, -0.2f), v3(0.08f, 0.2f, 0.2f));
+            box(v3(-0.07f, -0.17f, -0.17f), v3(0.07f, 0.17f, 0.17f));
             br_reset();
         }
     }

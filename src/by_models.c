@@ -92,6 +92,13 @@ static void build_tree(int type) {
             blob(c, r, ry, r, la, lo, 0.3f, seed + k);
             cc[k] = c;
         }
+        /* smooth foliage normals toward outward crown shell so canopies read as soft leafy domes, not faceted polygons */
+        for (int i = 0; i < m->n; i++) {
+            V *v = &m->v[i]; if (v->m[1] != M_FOLIAGE) continue;
+            vec3 rad = v3_norm(v3((v->p[0]) / P.rx, (v->p[1] - P.cy) / P.ry + 0.25f, (v->p[2]) / P.rx));
+            vec3 fn = v3_norm(v3(v->n[0] * 0.28f + rad.x * 0.72f, v->n[1] * 0.28f + rad.y * 0.72f, v->n[2] * 0.28f + rad.z * 0.72f));
+            v->n[0] = fn.x; v->n[1] = fn.y; v->n[2] = fn.z;
+        }
         /* the solid part is drawn back-face culled; the leaf cards after it, two-sided */
         TT[type].cut[lod] = m->n;
         if (lod < 2) for (int k = 0; k < P.clumps; k++) {
@@ -552,106 +559,154 @@ static void build_modelx(void) {
 }
 static void build_hatch(void) {
     vmodel *vm = &VM[VT_HATCH];
-    vm->len = 4.1f; vm->wid = 1.75f; vm->hgt = 1.48f; vm->track = 1.5f; vm->wheel_r = 0.31f; vm->front_axle = 1.3f; vm->rear_axle = -1.25f;
+    vm->len = 4.15f; vm->wid = 1.78f; vm->hgt = 1.48f; vm->track = 1.52f; vm->wheel_r = 0.31f; vm->front_axle = 1.30f; vm->rear_axle = -1.25f;
     vm->paint = v3(0.5f, 0.5f, 0.5f);
-    static const float top[] = { 0.0f, 1.0f, 0.04f, 1.3f, 0.12f, 1.44f, 0.5f, 1.48f, 0.6f, 1.38f, 0.72f, 1.0f, 0.85f, 0.92f, 1.0f, 0.7f };
-    static const float belt[] = { 0.0f, 0.95f, 0.2f, 0.98f, 0.7f, 0.94f, 0.85f, 0.86f, 1.0f, 0.66f };
+    static const float top[] = { 0.0f, 1.0f, 0.04f, 1.30f, 0.12f, 1.44f, 0.50f, 1.48f, 0.60f, 1.38f, 0.72f, 1.00f, 0.85f, 0.91f, 1.0f, 0.68f };
+    static const float belt[] = { 0.0f, 0.95f, 0.20f, 0.98f, 0.70f, 0.94f, 0.85f, 0.86f, 1.0f, 0.64f };
     static const float bot[] = { 0.0f, 0.36f, 0.08f, 0.22f, 0.92f, 0.22f, 1.0f, 0.32f };
-    static const float wid[] = { 0.0f, 0.8f, 0.06f, 0.87f, 0.85f, 0.875f, 1.0f, 0.75f };
-    static const float roofw[] = { 0.0f, 0.62f, 0.2f, 0.72f, 0.6f, 0.74f, 1.0f, 0.6f };
-    carprof cp = { top, belt, bot, wid, roofw, 8, 5, 4, 4, 4, vm->len, 0.08f, 0.7f, 0.6f, 0.73f, 0.03f, 0.1f, 1 };
+    static const float wid[] = { 0.0f, 0.78f, 0.06f, 0.87f, 0.85f, 0.88f, 1.0f, 0.74f };
+    static const float roofw[] = { 0.0f, 0.62f, 0.20f, 0.72f, 0.60f, 0.74f, 1.0f, 0.60f };
+    carprof cp = { top, belt, bot, wid, roofw, 8, 5, 4, 4, 4, vm->len, 0.08f, 0.70f, 0.60f, 0.73f, 0.03f, 0.10f, 1,
+                   vm->rear_axle, vm->front_axle, vm->wheel_r + 0.055f, vm->wheel_r, 0 };
     loft_body(vm, &cp, vm->paint);
-    BR.m = &vm->body; float fz = vm->len * 0.5f;
-    for (int s = -1; s <= 1; s += 2) {
-        lamp_quad(v3(s * 0.6f, 0.8f, fz - 0.05f), 0.15f, 0.06f, v3_norm(v3(s * 0.4f, 0.1f, 1)), LAMP_HEAD, v3(1, 1, 1));
-        lamp_quad(v3(s * 0.66f, 0.95f, -fz + 0.02f), 0.1f, 0.07f, v3_norm(v3(s * 0.3f, 0, -1)), LAMP_TAIL, v3(1, 0.05f, 0.03f));
+    /* dark wheel-well housings */
+    BR.m = &vm->body; BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.025f, 0.025f, 0.028f);
+    for (int ax = 0; ax < 2; ax++) {
+        float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r, R0 = cp.arch_r - 0.005f;
+        float xw = 0.85f;
+        for (int k = 0; k < 12; k++) {
+            float a0 = PI * k / 12, a1 = PI * (k + 1) / 12;
+            vec3 p0 = v3(-xw, yc + sinf(a0) * R0, zc + cosf(a0) * R0), p1 = v3(xw, yc + sinf(a0) * R0, zc + cosf(a0) * R0);
+            vec3 p2 = v3(xw, yc + sinf(a1) * R0, zc + cosf(a1) * R0), p3 = v3(-xw, yc + sinf(a1) * R0, zc + cosf(a1) * R0);
+            vec3 n0 = v3(0, -sinf(a0), -cosf(a0)), n1 = v3(0, -sinf(a1), -cosf(a1));
+            tri_n(p0, p1, p2, n0, n0, n1, 0, 0, 1, 0, 1, 1); tri_n(p0, p2, p3, n0, n1, n1, 0, 0, 1, 1, 0, 1);
+            tri_n(p0, p2, p1, n0, n1, n0, 0, 0, 1, 1, 1, 0); tri_n(p0, p3, p2, n0, n1, n1, 0, 0, 0, 1, 1, 1);
+        }
     }
-    build_wheel(vm, vm->wheel_r, 0.2f, 1);
+    float fz = vm->len * 0.5f;
+    /* dark front grille, lower valance & wing mirrors */
+    box(v3(-0.46f, 0.54f, fz - 0.05f), v3(0.46f, 0.68f, fz + 0.02f));
+    box(v3(-0.56f, 0.28f, -fz - 0.01f), v3(0.56f, 0.40f, -fz + 0.08f));
+    for (int s = -1; s <= 1; s += 2) {
+        box(v3(s * 0.88f - 0.04f, 0.96f, 0.46f), v3(s * 0.88f + 0.04f, 1.04f, 0.56f));
+        lamp_quad(v3(s * 0.56f, 0.76f, fz - 0.06f), 0.14f, 0.05f, v3_norm(v3(s * 0.35f, 0.1f, 1)), LAMP_HEAD, v3(1, 1, 1));
+        lamp_quad(v3(s * 0.60f, 0.94f, -fz + 0.01f), 0.10f, 0.06f, v3_norm(v3(s * 0.25f, 0, -1)), LAMP_TAIL, v3(1, 0.05f, 0.03f));
+    }
+    /* UK number plates: white front, yellow rear */
+    plate_quad(v3(0.0f, 0.42f,  fz + 0.035f), 0.24f, 0.052f, v3(0, 0,  1), 2);
+    plate_quad(v3(0.0f, 0.62f, -fz - 0.035f), 0.24f, 0.052f, v3(0, 0, -1), 3);
+    build_wheel(vm, vm->wheel_r, 0.21f, 1);
 }
 static void boxv(vec3 a, vec3 b, vec3 col, int mat) { BR.col = col; BR.mat = mat; BR.layer = 0; box(a, b); }
 static void build_van(void) {
     vmodel *vm = &VM[VT_VAN];
-    vm->len = 5.3f; vm->wid = 2.0f; vm->hgt = 2.3f; vm->track = 1.7f; vm->wheel_r = 0.35f; vm->front_axle = 1.65f; vm->rear_axle = -1.6f;
+    vm->len = 5.3f; vm->wid = 2.0f; vm->hgt = 2.3f; vm->track = 1.72f; vm->wheel_r = 0.35f; vm->front_axle = 1.65f; vm->rear_axle = -1.6f;
     vm->paint = v3(0.92f, 0.92f, 0.9f);
     BR.m = &vm->body; br_reset(); BR.uvs = 1;
     vec3 P = vm->paint;
-    boxv(v3(-0.98f, 0.35f, -2.65f), v3(0.98f, 2.3f, 1.0f), P, M_PAINT);     /* load box */
-    boxv(v3(-0.96f, 0.35f, 1.0f), v3(0.96f, 1.1f, 2.6f), P, M_PAINT);       /* bonnet */
-    /* raked cab: windscreen */
+    boxv(v3(-0.98f, 0.36f, -2.65f), v3(0.98f, 2.30f, 1.00f), P, M_PAINT);     /* load box */
+    boxv(v3(-0.96f, 0.36f, 1.00f), v3(0.96f, 1.10f, 2.58f), P, M_PAINT);      /* bonnet */
+    /* raked cab: windscreen + side windows + twin rear door windows */
     BR.m = &vm->glass; BR.mat = M_GLASS; BR.col = v3(0.02f, 0.025f, 0.03f);
-    quad_uv(v3(0.9f, 1.15f, 2.0f), v3(-0.9f, 1.15f, 2.0f), v3(-0.9f, 2.15f, 1.02f), v3(0.9f, 2.15f, 1.02f), 0, 0, 1, 1);
-    for (int s = -1; s <= 1; s += 2) { float x = s * 0.985f; if (s > 0) quad_uv(v3(x, 1.2f, 0.3f), v3(x, 1.2f, 1.6f), v3(x, 1.95f, 1.1f), v3(x, 1.95f, 0.3f), 0, 0, 1, 1);
-        else quad_uv(v3(x, 1.2f, 1.6f), v3(x, 1.2f, 0.3f), v3(x, 1.95f, 0.3f), v3(x, 1.95f, 1.1f), 0, 0, 1, 1); }
-    BR.m = &vm->body;
-    /* cab roof wedge in paint */
-    BR.mat = M_PAINT; BR.col = P;
-    quad_uv(v3(0.96f, 1.1f, 2.6f), v3(-0.96f, 1.1f, 2.6f), v3(-0.96f, 1.15f, 2.0f), v3(0.96f, 1.15f, 2.0f), 0, 0, 1, 1);
-    for (int s = -1; s <= 1; s += 2) { float x = s * 0.97f;
-        if (s > 0) quad_uv(v3(x, 1.1f, 1.0f), v3(x, 1.1f, 2.6f), v3(x, 1.15f, 2.0f), v3(x, 2.2f, 1.0f), 0, 0, 1, 1);
-        else quad_uv(v3(x, 1.1f, 2.6f), v3(x, 1.1f, 1.0f), v3(x, 2.2f, 1.0f), v3(x, 1.15f, 2.0f), 0, 0, 1, 1); }
-    boxv(v3(-1.0f, 0.3f, 2.5f), v3(1.0f, 0.62f, 2.68f), v3(0.15f, 0.15f, 0.16f), M_OPAQUE);   /* bumper */
-    boxv(v3(-0.55f, 0.65f, 2.58f), v3(0.55f, 0.95f, 2.62f), v3(0.08f, 0.08f, 0.09f), M_OPAQUE);  /* grille */
-    boxv(v3(-1.0f, 0.3f, -2.72f), v3(1.0f, 0.55f, -2.6f), v3(0.15f, 0.15f, 0.16f), M_OPAQUE);
-    float fz = 2.62f;
+    quad_uv(v3(0.90f, 1.15f, 2.00f), v3(-0.90f, 1.15f, 2.00f), v3(-0.90f, 2.15f, 1.02f), v3(0.90f, 2.15f, 1.02f), 0, 0, 1, 1);
     for (int s = -1; s <= 1; s += 2) {
-        lamp_quad(v3(s * 0.75f, 0.92f, fz), 0.16f, 0.08f, v3(0, 0, 1), LAMP_HEAD, v3(1, 1, 1));
-        lamp_quad(v3(s * 0.88f, 0.9f, -2.67f), 0.07f, 0.18f, v3(0, 0, -1), LAMP_TAIL, v3(1, 0.05f, 0.03f));
+        float x = s * 0.985f;
+        if (s > 0) quad_uv(v3(x, 1.20f, 0.30f), v3(x, 1.20f, 1.60f), v3(x, 1.95f, 1.10f), v3(x, 1.95f, 0.30f), 0, 0, 1, 1);
+        else quad_uv(v3(x, 1.20f, 1.60f), v3(x, 1.20f, 0.30f), v3(x, 1.95f, 0.30f), v3(x, 1.95f, 1.10f), 0, 0, 1, 1);
+        /* twin rear barn-door windows */
+        float wx0 = s * 0.10f, wx1 = s * 0.80f;
+        if (s > 0) quad_uv(v3(wx1, 1.38f, -2.66f), v3(wx0, 1.38f, -2.66f), v3(wx0, 2.05f, -2.66f), v3(wx1, 2.05f, -2.66f), 0, 0, 1, 1);
+        else quad_uv(v3(wx0, 1.38f, -2.66f), v3(wx1, 1.38f, -2.66f), v3(wx1, 2.05f, -2.66f), v3(wx0, 2.05f, -2.66f), 0, 0, 1, 1);
     }
-    build_wheel(vm, vm->wheel_r, 0.22f, 1);
+    BR.m = &vm->body;
+    BR.mat = M_PAINT; BR.col = P;
+    quad_uv(v3(0.96f, 1.10f, 2.58f), v3(-0.96f, 1.10f, 2.58f), v3(-0.96f, 1.15f, 2.00f), v3(0.96f, 1.15f, 2.00f), 0, 0, 1, 1);
+    for (int s = -1; s <= 1; s += 2) { float x = s * 0.97f;
+        if (s > 0) quad_uv(v3(x, 1.10f, 1.00f), v3(x, 1.10f, 2.58f), v3(x, 1.15f, 2.00f), v3(x, 2.20f, 1.00f), 0, 0, 1, 1);
+        else quad_uv(v3(x, 1.10f, 2.58f), v3(x, 1.10f, 1.00f), v3(x, 2.20f, 1.00f), v3(x, 1.15f, 2.00f), 0, 0, 1, 1); }
+    boxv(v3(-1.00f, 0.30f, 2.48f), v3(1.00f, 0.62f, 2.66f), v3(0.12f, 0.12f, 0.13f), M_OPAQUE);   /* bumper */
+    boxv(v3(-0.58f, 0.66f, 2.56f), v3(0.58f, 0.96f, 2.62f), v3(0.07f, 0.07f, 0.08f), M_OPAQUE);   /* grille */
+    boxv(v3(-1.00f, 0.30f, -2.72f), v3(1.00f, 0.56f, -2.60f), v3(0.12f, 0.12f, 0.13f), M_OPAQUE); /* rear step */
+    boxv(v3(-0.015f, 0.56f, -2.665f), v3(0.015f, 2.28f, -2.64f), v3(0.12f, 0.12f, 0.12f), M_OPAQUE); /* rear door seam */
+    /* black side rubbing strips & big van wing mirrors */
+    for (int s = -1; s <= 1; s += 2) {
+        boxv(v3(s * 0.98f - 0.02f, 0.52f, -2.55f), v3(s * 0.98f + 0.02f, 0.64f, 1.95f), v3(0.12f, 0.12f, 0.13f), M_OPAQUE);
+        boxv(v3(s * 1.07f - 0.05f, 1.32f, 1.32f), v3(s * 1.07f + 0.05f, 1.62f, 1.44f), v3(0.08f, 0.08f, 0.09f), M_OPAQUE);
+        lamp_quad(v3(s * 0.75f, 0.90f, 2.60f), 0.15f, 0.075f, v3(0, 0, 1), LAMP_HEAD, v3(1, 1, 1));
+        lamp_quad(v3(s * 0.88f, 0.92f, -2.665f), 0.07f, 0.18f, v3(0, 0, -1), LAMP_TAIL, v3(1, 0.05f, 0.03f));
+    }
+    plate_quad(v3(0.0f, 0.48f,  2.675f), 0.25f, 0.054f, v3(0, 0,  1), 2);
+    plate_quad(v3(0.0f, 0.76f, -2.675f), 0.25f, 0.054f, v3(0, 0, -1), 3);
+    build_wheel(vm, vm->wheel_r, 0.23f, 1);
 }
 static void build_tractor(void) {
     vmodel *vm = &VM[VT_TRACTOR];
-    vm->len = 4.4f; vm->wid = 2.3f; vm->hgt = 3.0f; vm->track = 1.9f; vm->wheel_r = 0.5f; vm->rear_wheel_r = 0.85f; vm->front_axle = 1.3f; vm->rear_axle = -0.95f;
+    vm->len = 4.4f; vm->wid = 2.3f; vm->hgt = 3.0f; vm->track = 1.9f; vm->wheel_r = 0.50f; vm->rear_wheel_r = 0.85f; vm->front_axle = 1.30f; vm->rear_axle = -0.95f;
     vm->paint = rgb(46, 110, 50);
     BR.m = &vm->body; br_reset();
-    vec3 P = vm->paint, Y = rgb(220, 190, 40);
-    boxv(v3(-0.45f, 0.8f, -0.4f), v3(0.45f, 1.65f, 2.1f), P, M_PAINT);              /* bonnet */
-    boxv(v3(-0.5f, 0.55f, -1.2f), v3(0.5f, 1.1f, 0.3f), v3(0.15f, 0.15f, 0.15f), M_OPAQUE);   /* chassis */
-    boxv(v3(-0.42f, 0.95f, 2.1f), v3(0.42f, 1.55f, 2.2f), v3(0.1f, 0.1f, 0.1f), M_OPAQUE);   /* grille */
-    /* cab frame + glass */
-    boxv(v3(-0.75f, 1.1f, -1.35f), v3(0.75f, 1.25f, 0.2f), P, M_PAINT);              /* cab floor/fenders */
-    for (int s = -1; s <= 1; s += 2) for (int f = 0; f < 2; f++) { float z = f ? 0.15f : -1.3f; boxv(v3(s * 0.72f - 0.04f, 1.2f, z - 0.04f), v3(s * 0.72f + 0.04f, 2.85f, z + 0.04f), v3(0.08f, 0.08f, 0.08f), M_OPAQUE); }
-    boxv(v3(-0.8f, 2.82f, -1.4f), v3(0.8f, 2.98f, 0.25f), P, M_PAINT);              /* roof */
-    BR.m = &vm->glass; BR.mat = M_GLASS; BR.col = v3(0.03f, 0.04f, 0.04f);
-    quad_uv(v3(0.72f, 1.25f, 0.18f), v3(-0.72f, 1.25f, 0.18f), v3(-0.72f, 2.82f, 0.18f), v3(0.72f, 2.82f, 0.18f), 0, 0, 1, 1);
-    quad_uv(v3(-0.72f, 1.25f, -1.33f), v3(0.72f, 1.25f, -1.33f), v3(0.72f, 2.82f, -1.33f), v3(-0.72f, 2.82f, -1.33f), 0, 0, 1, 1);
-    for (int s = -1; s <= 1; s += 2) { float x = s * 0.73f;
-        if (s > 0) quad_uv(v3(x, 1.25f, -1.3f), v3(x, 1.25f, 0.15f), v3(x, 2.82f, 0.15f), v3(x, 2.82f, -1.3f), 0, 0, 1, 1);
-        else quad_uv(v3(x, 1.25f, 0.15f), v3(x, 1.25f, -1.3f), v3(x, 2.82f, -1.3f), v3(x, 2.82f, 0.15f), 0, 0, 1, 1); }
-    BR.m = &vm->body;
-    /* mudguards over the big rear wheels, exhaust stack */
-    for (int s = -1; s <= 1; s += 2) boxv(v3(s * 0.75f, 1.75f, -1.75f), v3(s * 1.2f, 1.85f, -0.15f), P, M_PAINT);
-    BR.col = v3(0.1f, 0.1f, 0.1f); BR.mat = M_OPAQUE; tube(v3(0.3f, 1.6f, 1.6f), v3(0.3f, 3.1f, 1.6f), 0.05f, 0.05f, 6, 1);
-    boxv(v3(-0.3f, 0.45f, -1.7f), v3(0.3f, 0.75f, -1.2f), Y, M_PAINT);               /* hitch */
+    vec3 P = vm->paint, D = v3(0.10f, 0.10f, 0.11f);
+    boxv(v3(-0.46f, 0.85f, -0.35f), v3(0.46f, 1.66f, 2.08f), P, M_PAINT);              /* engine bonnet */
+    boxv(v3(-0.50f, 0.55f, -1.25f), v3(0.50f, 1.10f, 0.35f), D, M_OPAQUE);             /* chassis */
+    boxv(v3(-0.42f, 0.94f, 2.08f), v3(0.42f, 1.56f, 2.18f), v3(0.08f, 0.08f, 0.08f), M_OPAQUE); /* grille */
+    boxv(v3(-0.44f, 0.62f, 2.05f), v3(0.44f, 0.92f, 2.38f), v3(0.16f, 0.16f, 0.17f), M_OPAQUE); /* front ballast weights */
+    /* vertical exhaust stack */
+    BR.col = D; BR.mat = M_OPAQUE;
+    tube(v3(0.50f, 1.10f, 0.72f), v3(0.54f, 2.82f, 0.68f), 0.055f, 0.048f, 8, 1);
+    /* cab floor, curved rear mudguards over the huge rear tyres, pillars & roof */
+    boxv(v3(-0.76f, 1.12f, -1.35f), v3(0.76f, 1.26f, 0.20f), P, M_PAINT);
     for (int s = -1; s <= 1; s += 2) {
-        lamp_quad(v3(s * 0.3f, 1.3f, 2.21f), 0.08f, 0.06f, v3(0, 0, 1), LAMP_HEAD, v3(1, 1, 1));
-        lamp_quad(v3(s * 0.65f, 2.75f, 0.27f), 0.07f, 0.05f, v3(0, 0, 1), LAMP_HEAD, v3(1, 1, 1));
-        lamp_quad(v3(s * 1.1f, 1.6f, -1.77f), 0.05f, 0.05f, v3(0, 0, -1), LAMP_TAIL, v3(1, 0.05f, 0.03f));
+        boxv(v3(s * 0.96f - 0.22f, 1.72f, -1.68f), v3(s * 0.96f + 0.22f, 1.84f, -0.22f), P, M_PAINT); /* rear mudguard top */
+        boxv(v3(s * 0.96f - 0.22f, 1.15f, -1.78f), v3(s * 0.96f + 0.22f, 1.78f, -1.66f), D, M_OPAQUE); /* mudflap */
     }
-    lamp_quad(v3(0, 3.0f, -0.5f), 0.08f, 0.08f, v3(0, 1, 0), LAMP_IND, v3(1, 0.6f, 0.1f));   /* amber beacon */
-    build_wheel(vm, vm->wheel_r, 0.32f, 2);
+    for (int s = -1; s <= 1; s += 2) for (int f = 0; f < 2; f++) {
+        float z = f ? 0.15f : -1.30f;
+        boxv(v3(s * 0.72f - 0.04f, 1.20f, z - 0.04f), v3(s * 0.72f + 0.04f, 2.85f, z + 0.04f), D, M_OPAQUE);
+    }
+    boxv(v3(-0.82f, 2.82f, -1.42f), v3(0.82f, 2.98f, 0.28f), P, M_PAINT);              /* cab roof */
+    /* seat & steering column inside cab */
+    boxv(v3(-0.24f, 1.26f, -0.95f), v3(0.24f, 1.92f, -0.68f), D, M_OPAQUE);
+    BR.m = &vm->glass; BR.mat = M_GLASS; BR.col = v3(0.03f, 0.04f, 0.04f);
+    quad_uv(v3(0.72f, 1.26f, 0.18f), v3(-0.72f, 1.26f, 0.18f), v3(-0.72f, 2.82f, 0.18f), v3(0.72f, 2.82f, 0.18f), 0, 0, 1, 1);
+    quad_uv(v3(-0.72f, 1.26f, -1.33f), v3(0.72f, 1.26f, -1.33f), v3(0.72f, 2.82f, -1.33f), v3(-0.72f, 2.82f, -1.33f), 0, 0, 1, 1);
+    for (int s = -1; s <= 1; s += 2) { float x = s * 0.73f;
+        if (s > 0) quad_uv(v3(x, 1.26f, -1.30f), v3(x, 1.26f, 0.15f), v3(x, 2.82f, 0.15f), v3(x, 2.82f, -1.30f), 0, 0, 1, 1);
+        else quad_uv(v3(x, 1.26f, 0.15f), v3(x, 1.26f, -1.30f), v3(x, 2.82f, -1.30f), v3(x, 2.82f, 0.15f), 0, 0, 1, 1); }
+    BR.m = &vm->body;
+    for (int s = -1; s <= 1; s += 2) {
+        lamp_quad(v3(s * 0.30f, 1.24f, 2.19f), 0.08f, 0.08f, v3(0, 0, 1), LAMP_HEAD, v3(1, 0.96f, 0.85f));
+        lamp_quad(v3(s * 0.92f, 1.78f, -1.70f), 0.08f, 0.06f, v3(0, 0, -1), LAMP_TAIL, v3(1, 0.05f, 0.03f));
+    }
+    lamp_quad(v3(0, 3.02f, -0.50f), 0.08f, 0.08f, v3(0, 1, 0), LAMP_IND, v3(1, 0.6f, 0.1f));   /* amber roof beacon */
+    plate_quad(v3(0.0f, 2.90f, -1.435f), 0.22f, 0.050f, v3(0, 0, -1), 3);
+    build_wheel(vm, vm->wheel_r, 0.34f, 2);
 }
 static void build_4x4(void) {
     vmodel *vm = &VM[VT_4X4];
-    vm->len = 4.5f; vm->wid = 1.9f; vm->hgt = 2.0f; vm->track = 1.55f; vm->wheel_r = 0.4f; vm->front_axle = 1.35f; vm->rear_axle = -1.2f;
+    vm->len = 4.5f; vm->wid = 1.9f; vm->hgt = 2.0f; vm->track = 1.58f; vm->wheel_r = 0.40f; vm->front_axle = 1.35f; vm->rear_axle = -1.20f;
     vm->paint = rgb(40, 66, 50);
     BR.m = &vm->body; br_reset();
     vec3 P = vm->paint;
-    boxv(v3(-0.92f, 0.5f, -2.1f), v3(0.92f, 1.25f, 2.15f), P, M_PAINT);
-    boxv(v3(-0.88f, 1.25f, -2.05f), v3(0.88f, 1.95f, 0.65f), v3(0.92f, 0.92f, 0.88f), M_PAINT);   /* white roof section */
+    boxv(v3(-0.92f, 0.50f, -2.10f), v3(0.92f, 1.25f, 2.15f), P, M_PAINT);
+    boxv(v3(-0.88f, 1.25f, -2.05f), v3(0.88f, 1.95f, 0.65f), v3(0.92f, 0.92f, 0.88f), M_PAINT);   /* white Defender roof */
     BR.m = &vm->glass; BR.mat = M_GLASS; BR.col = v3(0.02f, 0.025f, 0.03f);
-    quad_uv(v3(0.86f, 1.28f, 0.7f), v3(-0.86f, 1.28f, 0.7f), v3(-0.86f, 1.9f, 0.6f), v3(0.86f, 1.9f, 0.6f), 0, 0, 1, 1);
+    quad_uv(v3(0.86f, 1.28f, 0.70f), v3(-0.86f, 1.28f, 0.70f), v3(-0.86f, 1.90f, 0.60f), v3(0.86f, 1.90f, 0.60f), 0, 0, 1, 1);
     for (int s = -1; s <= 1; s += 2) { float x = s * 0.89f;
-        if (s > 0) quad_uv(v3(x, 1.32f, -1.9f), v3(x, 1.32f, 0.55f), v3(x, 1.85f, 0.55f), v3(x, 1.85f, -1.9f), 0, 0, 1, 1);
-        else quad_uv(v3(x, 1.32f, 0.55f), v3(x, 1.32f, -1.9f), v3(x, 1.85f, -1.9f), v3(x, 1.85f, 0.55f), 0, 0, 1, 1); }
+        if (s > 0) quad_uv(v3(x, 1.32f, -1.90f), v3(x, 1.32f, 0.55f), v3(x, 1.85f, 0.55f), v3(x, 1.85f, -1.90f), 0, 0, 1, 1);
+        else quad_uv(v3(x, 1.32f, 0.55f), v3(x, 1.32f, -1.90f), v3(x, 1.85f, -1.90f), v3(x, 1.85f, 0.55f), 0, 0, 1, 1); }
     BR.m = &vm->body;
-    boxv(v3(-0.95f, 0.4f, 2.1f), v3(0.95f, 0.6f, 2.3f), v3(0.08f, 0.08f, 0.08f), M_OPAQUE);
-    boxv(v3(-0.5f, 0.75f, 2.15f), v3(0.5f, 1.15f, 2.18f), v3(0.1f, 0.1f, 0.1f), M_OPAQUE);
-    BR.col = v3(0.08f, 0.08f, 0.08f); BR.mat = M_OPAQUE; tube(v3(0, 0.9f, -2.1f), v3(0, 0.9f, -2.35f), 0.38f, 0.38f, 10, 1);   /* spare wheel */
+    boxv(v3(-0.95f, 0.40f, 2.10f), v3(0.95f, 0.60f, 2.30f), v3(0.08f, 0.08f, 0.08f), M_OPAQUE);
+    boxv(v3(-0.50f, 0.75f, 2.15f), v3(0.50f, 1.15f, 2.19f), v3(0.10f, 0.10f, 0.10f), M_OPAQUE);
+    BR.col = v3(0.08f, 0.08f, 0.08f); BR.mat = M_OPAQUE; tube(v3(0, 0.90f, -2.10f), v3(0, 0.90f, -2.35f), 0.38f, 0.38f, 12, 1);   /* rear spare wheel */
     for (int s = -1; s <= 1; s += 2) {
-        lamp_quad(v3(s * 0.7f, 0.95f, 2.19f), 0.1f, 0.1f, v3(0, 0, 1), LAMP_HEAD, v3(1, 1, 1));
-        lamp_quad(v3(s * 0.85f, 0.95f, -2.11f), 0.05f, 0.12f, v3(0, 0, -1), LAMP_TAIL, v3(1, 0.05f, 0.03f));
+        /* black Defender wheel-arch eyebrows & wing mirrors */
+        boxv(v3(s * 0.95f - 0.04f, 0.88f, 0.92f), v3(s * 0.95f + 0.04f, 0.96f, 1.78f), v3(0.06f, 0.06f, 0.06f), M_OPAQUE);
+        boxv(v3(s * 0.95f - 0.04f, 0.88f, -1.62f), v3(s * 0.95f + 0.04f, 0.96f, -0.78f), v3(0.06f, 0.06f, 0.06f), M_OPAQUE);
+        boxv(v3(s * 0.98f - 0.04f, 1.32f, 0.62f), v3(s * 0.98f + 0.04f, 1.50f, 0.72f), v3(0.08f, 0.08f, 0.08f), M_OPAQUE);
+        lamp_quad(v3(s * 0.70f, 0.95f, 2.19f), 0.095f, 0.095f, v3(0, 0, 1), LAMP_HEAD, v3(1, 0.98f, 0.92f));
+        lamp_quad(v3(s * 0.84f, 0.95f, -2.11f), 0.05f, 0.12f, v3(0, 0, -1), LAMP_TAIL, v3(1, 0.05f, 0.03f));
     }
+    plate_quad(v3(0.0f, 0.50f,  2.315f), 0.24f, 0.052f, v3(0, 0,  1), 2);
+    plate_quad(v3(0.55f, 0.64f, -2.115f), 0.22f, 0.048f, v3(0, 0, -1), 3);
     build_wheel(vm, vm->wheel_r, 0.26f, 1);
 }
 static void build_models(void) {

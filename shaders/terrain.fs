@@ -70,8 +70,13 @@ void main() {
     alb = mix(alb, gv.rgb * 0.9, gravel);
     float bank = vA.y;
     vec4 so = texture(tAlb, vec3(uv, 1.0));
-    alb = mix(alb, so.rgb * 0.8, smoothstep(0.55, 0.95, bank) * 0.8);
-    if (vA.y > 0.75) alb = mix(alb, vec3(0.16, 0.14, 0.1), 0.7);
+    /* natural damp mossy/reedy English lake & brook shoreline instead of flat sand */
+    float reed = smoothstep(0.30, 0.75, bank) * (0.65 + 0.35 * nz2);
+    vec3 dampGrass = grass * vec3(0.58, 0.68, 0.44);
+    vec3 wetPeat = mix(so.rgb * 0.45, vec3(0.09, 0.11, 0.07), 0.55 + 0.35 * nz);
+    alb = mix(alb, dampGrass, reed * 0.75);
+    alb = mix(alb, wetPeat, smoothstep(0.62, 0.95, bank + (nz2 - 0.5) * 0.14) * 0.85);
+    rough = mix(rough, 0.42, smoothstep(0.65, 0.95, bank));
     /* the far ring: fake hedge lines and wooded fields */
     if (uFar.x > 0.5) {
         float hl = smoothstep(2.5 + dist * 0.002, 0.0, edge);
