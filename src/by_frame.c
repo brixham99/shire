@@ -92,6 +92,7 @@ static void draw_vehicle(const vdraw *d, int prog, int part) {
     }
     set_model(prog, d->M);
     if (part == 1) { draw_mesh(R.vaoVeh[d->type][1], R.nveh[d->type][1]); return; }
+    if (part == 0 && d == &VD[0] && G.cam_mode == CAM_COCKPIT) { draw_mesh(R.vaoVeh[d->type][2], R.nveh[d->type][2]); return; }
     draw_mesh(R.vaoVeh[d->type][0], R.nveh[d->type][0]);
     if (part == 0) draw_mesh(R.vaoVeh[d->type][2], R.nveh[d->type][2]);
     /* wheels */
