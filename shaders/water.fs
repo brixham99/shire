@@ -18,9 +18,9 @@ void main() {
         N = normalize(N + vec3(f.x, 0.0, f.y) * ring * 0.6);
     }
     vec3 R = reflect(-V, N);
-    float fr = mix(0.03, 0.85, pow(1.0 - max(dot(N, V), 0.0), 4.0));
-    vec3 deep = vC.r > 0.5 ? vec3(0.022, 0.048, 0.052) : vec3(0.035, 0.046, 0.038);
-    vec3 body = deep * (uSunCol.rgb * max(uSun.y, 0.0) * 1.1 + uSky.rgb * 1.35);
+    float fr = mix(0.06, 0.92, pow(1.0 - max(dot(N, V), 0.0), 3.6));
+    vec3 deep = vC.r > 0.5 ? vec3(0.018, 0.044, 0.058) : vec3(0.030, 0.044, 0.038);
+    vec3 body = deep * (uSunCol.rgb * max(uSun.y, 0.0) * 1.2 + uSky.rgb * 1.45);
     float sh = shadowAt(vP, vec3(0, 1, 0));
     /* low reflections pick up the far bank (hedges and trees), higher ones the sky */
     vec3 bank = vec3(0.035, 0.05, 0.03) * (uSky.rgb * 1.4 + uSunCol.rgb * 0.25 * max(uSun.y, 0.0));

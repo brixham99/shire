@@ -45,6 +45,14 @@ void main() {
     else if (mat == 10) { alb = vec3(0.025); rough = 0.7; spec = 0.2; ao = 1.0; strength = 0.0; }
     else if (mat == 0 && layer == 0 && a.r > 0.0) { }
     if (layer == 0 && mat != 4) { alb = vC.rgb; ao = 1.0; strength = 0.0; }
+    if (layer == 5) {
+        vec2 Wp = vP.xz + uOrg.xy;
+        float h1 = texture(tNoise, Wp / 6.5 + vP.y * 0.17).r;
+        float h2 = texture(tNoise, Wp / 2.1 - vP.y * 0.31).g;
+        float pocket = smoothstep(0.22, 0.78, h1 * 0.65 + h2 * 0.35);
+        alb *= mix(vec3(0.66, 0.72, 0.62), vec3(1.16, 1.14, 0.92), pocket);
+        trans = 0.22;
+    }
     if (layer == 19) { alb = a.rgb * vC.rgb; rough = 0.24; spec = 0.6; ao = 1.0; strength = 0.0; porous = 0.0; }
     if (mat == 6) {   /* lamps: which group and how bright */
         int g = int(emis * 255.0 + 0.5);

@@ -153,33 +153,39 @@ static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t
         if (i) len += sqrtf((P[i].x - P[i - 1].x) * (P[i].x - P[i - 1].x) + (P[i].z - P[i - 1].z) * (P[i].z - P[i - 1].z));
         vec3 R[11], N[11]; float Varc[11];
         double gx = P[i].x + CX0, gz = P[i].z + CZ0;
-        float lump = (float)vnd(gx / 3.1, gz / 3.1, seed % 89 + 300);
-        float hh = H * (0.86f + 0.28f * (float)vnd(gx / 6.5, gz / 6.5, 301));
-        float ww = W * (0.88f + 0.26f * lump);
-        float end_scale = (i == 0 || i == n - 1) ? 0.90f : 1.0f;
+        /* organic English hedgerow: varied run personality + lumpy hawthorn/hazel shoulders */
+        float runH = 0.84f + 0.34f * ((ihash(seed, 19, 307) & 255) / 255.f);
+        float lump = (float)vnd(gx / 2.9, gz / 2.9, seed % 89 + 300);
+        float bush = (float)vnd(gx / 8.5, gz / 8.5, 301);
+        float crown = fmaxf(0.0f, (float)vnd(gx / 4.2, gz / 4.2, 309) - 0.55f) * 0.65f;
+        float hh = H * runH * (0.82f + 0.32f * bush + crown);
+        float ww = W * (0.84f + 0.34f * lump + crown * 0.35f);
+        float end_scale = (i == 0 || i == n - 1) ? 0.88f : 1.0f;
         hh *= end_scale; ww *= end_scale;
         for (int k = 0; k < NS; k++) {
             float th = PI * ((float)k / (NS - 1) - 0.5f), sn = sinf(th), cs = cosf(th);
-            float lx = (sn < 0 ? -1 : 1) * powf(fabsf(sn), 0.60f) * ww;
-            float ly = powf(fabsf(cs), 0.48f) * hh;
-            float nz1 = (float)vnd(gx / 1.4 + k * 0.65, gz / 1.4 + ly * 0.9, 302) - 0.5f;
-            float nz2 = (float)vnd(gx / 0.7 + k * 1.1, gz / 0.7 + ly * 1.5, 305) - 0.5f;
-            float disp = (nz1 * 0.26f + nz2 * 0.12f) * (k > 0 && k < NS - 1);
-            vec3 nn = v3_norm(v3_add(v3_scale(side, sn * 1.15f), v3(0, cs + nz2 * 0.25f, 0)));
+            float lx = (sn < 0 ? -1 : 1) * powf(fabsf(sn), 0.62f) * ww;
+            float ly = powf(fabsf(cs), 0.52f) * hh;
+            float nz1 = (float)vnd(gx / 1.6 + k * 0.65, gz / 1.6 + ly * 0.9, 302) - 0.5f;
+            float nz2 = (float)vnd(gx / 0.75 + k * 1.1, gz / 0.75 + ly * 1.5, 305) - 0.5f;
+            float disp = (nz1 * 0.34f + nz2 * 0.16f) * (k > 0 && k < NS - 1);
+            vec3 nn = v3_norm(v3_add(v3_scale(side, sn * 1.12f), v3(0, cs + nz2 * 0.32f, 0)));
             R[k] = v3_add(P[i], v3_add(v3_scale(side, lx), v3(0, ly - (k == 0 || k == NS - 1 ? 0.38f : 0), 0)));
             R[k] = v3_add(R[k], v3_scale(nn, disp));
             N[k] = nn;
             Varc[k] = k == 0 ? 0.0f : Varc[k - 1] + v3_len(v3_sub(R[k], R[k - 1])) / 1.75f;
         }
         float u = len / 1.75f;
-        float n0 = (float)vnd(gx / 4.0, gz / 4.0, 303);
-        vec3 baseCol = hedge_col(seed + (int)(len / 8), n0);
+        float sp = (float)vnd(gx / 6.2, gz / 6.2, 313);   /* species patch: holly -> hawthorn -> field maple */
+        vec3 baseCol = sp < 0.35f ? v3(0.56f, 0.74f, 0.54f) : sp < 0.75f ? v3(0.80f, 0.92f, 0.68f) : v3(1.04f, 1.02f, 0.64f);
         if (i == 0) hedge_cap(R, N, Varc, NS, P[0], v3(-tx, 0, -tz), hh, ww, u, baseCol, 0);
         if (i) for (int k = 0; k < NS - 1; k++) {
-            float nk = (float)vnd(gx / 3.5, gz / 3.5 + k * 0.7, 303);
+            float nk = (float)vnd(gx / 3.8, gz / 3.8 + k * 0.7, 303);
             float hfrac = sinf(PI * ((k + 0.5f) / (NS - 1)));
-            float ao = 0.72f + 0.34f * hfrac;
-            BR.col = v3_scale(hedge_col(seed + (int)(len / 8), nk), ao);
+            float ao = 0.64f + 0.44f * hfrac;
+            vec3 spCol = v3_lerp(baseCol, hedge_col(seed + (int)(len / 7), nk), 0.5f);
+            if (hfrac > 0.72f) spCol = v3_lerp(spCol, v3(1.05f, 1.08f, 0.70f), (hfrac - 0.72f) * 0.9f);   /* sunlit new growth */
+            BR.col = v3_scale(spCol, ao);
             vert(prevR[k], prevN[k], prevU, prevV[k], BR.col); vert(prevR[k + 1], prevN[k + 1], prevU, prevV[k + 1], BR.col); vert(R[k + 1], N[k + 1], u, Varc[k + 1], BR.col);
             vert(prevR[k], prevN[k], prevU, prevV[k], BR.col); vert(R[k + 1], N[k + 1], u, Varc[k + 1], BR.col); vert(R[k], N[k], u, Varc[k], BR.col);
         }

@@ -69,12 +69,16 @@ vec3 headlights(vec3 P, vec3 N) {
     if (uHL.w <= 0.0) return vec3(0.0);
     vec3 L = P - uHL.xyz; float d = length(L); L /= max(d, 1e-3);
     float c = dot(L, uHD.xyz);
-    float cone = smoothstep(0.80, 0.97, c) * (0.5 + 0.5 * smoothstep(0.93, 0.995, c));
-    /* dipped beam: cut off above the horizon */
-    float cut = smoothstep(0.06 + uHD.w * 0.1, -0.02, L.y - uHD.y);
-    float fall = 1.0 / (1.0 + d * d * 0.012);
-    float ndl = max(dot(N, -L), 0.0) * 0.85 + 0.15;
-    return vec3(1.0, 0.95, 0.85) * cone * cut * fall * ndl * 14.0 * uHL.w;
+    /* feathered wide dipped-beam pool + focused central hot-spot, no flat white blowout */
+    float wide = smoothstep(0.68, 0.95, c);
+    float hot  = smoothstep(0.93, 0.996, c);
+    float cone = wide * (0.48 + 0.52 * hot);
+    float cut = smoothstep(0.06 + uHD.w * 0.1, -0.025, L.y - uHD.y);
+    float nearRamp = smoothstep(0.6, 4.2, d);
+    float fall = nearRamp / (1.0 + d * d * 0.0085);
+    float ndl = max(dot(N, -L), 0.0) * 0.80 + 0.20;
+    vec3 tint = mix(vec3(0.98, 0.90, 0.74), vec3(1.0, 0.96, 0.88), hot);
+    return tint * cone * cut * fall * ndl * 5.2 * uHL.w;
 }
 /* lighting: key light (sun or moon) with shadows, sky ambient, ground bounce, headlights */
 vec3 shade(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, float spec, float ao, float trans, float shadow) {

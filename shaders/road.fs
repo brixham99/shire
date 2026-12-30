@@ -34,8 +34,8 @@ void main() {
             float el = smoothstep(0.06, 0.04, abs(au - (hw - 0.3))) * step(au, hw);
             float wear = 0.55 + 0.45 * smoothstep(0.3, 0.7, nz2);
             alb = mix(alb, vec3(0.82, 0.82, 0.78), (cl + el * 0.8) * wear);
-            alb = mix(gv.rgb * 0.8, alb, smoothstep(-0.05, 0.2, edgeN));
-            alb = mix(gr.rgb * 0.85, alb, smoothstep(-0.35, -0.05, edgeN));
+            alb = mix(gv.rgb * 0.82, alb, smoothstep(-0.06, 0.30, edgeN));
+            alb = mix(gr.rgb * 0.88, alb, smoothstep(-0.38, -0.04, edgeN));
         }
     }
     /* drains and dips gather puddles */
