@@ -99,7 +99,7 @@ static void apply_scene(int sc) {
     redge *e = 0; float s = 0; int dir = 1;
     switch (sc) {
     case 1: e = find_edge(broad, 0, &s); G.tod = 15.5f; set_weather(WX_FAIR, 1); G.cam_mode = CAM_CHASE; break;
-    case 2: e = find_edge(has_bridge, 0, &s); s -= 15; G.tod = 19.6f; set_weather(WX_FAIR, 1); G.cam_mode = CAM_CHASE; G.sc_yaw = 1.75f; G.sc_dist = 16; G.sc_h = 2.4f; break;
+    case 2: e = find_edge(has_bridge, 0, &s); s -= 18; G.tod = 19.6f; set_weather(WX_FAIR, 1); G.cam_mode = CAM_CHASE; G.sc_yaw = 1.75f; G.sc_dist = 16; G.sc_h = 2.4f; break;
     case 3: e = find_edge(lane_pp, 0, &s); s += 30; G.tod = 11.0f; set_weather(WX_CLOUDY, 1); G.cam_mode = CAM_CHASE; G.sc_yaw = 0.0f; G.sc_dist = 9; G.sc_h = 3.2f; break;
     case 4: e = find_edge(village_end, 0, &s); G.tod = 21.35f; set_weather(WX_FAIR, 1); G.cam_mode = CAM_CHASE; G.sc_yaw = 2.6f; G.sc_dist = 10; G.sc_h = 1.8f; break;
     case 5: e = find_edge(broad, 1, &s); G.tod = 23.4f; set_weather(WX_CLEAR, 1); G.cam_mode = CAM_CHASE; break;
@@ -108,6 +108,9 @@ static void apply_scene(int sc) {
     case 8: e = find_edge(lane_grass, 0, &s); G.tod = 18.2f; set_weather(WX_DRIZZLE, 1); G.cam_mode = CAM_BONNET; break;
     case 9: e = find_edge(lane_grass, 1, &s); G.tod = 12.5f; set_weather(WX_CLEAR, 1); G.cam_mode = CAM_LOW; break;
     }
+    if (getenv("SH_CAM_YAW"))  G.sc_yaw  = (float)atof(getenv("SH_CAM_YAW"));
+    if (getenv("SH_CAM_DIST")) G.sc_dist = (float)atof(getenv("SH_CAM_DIST"));
+    if (getenv("SH_CAM_H"))    G.sc_h    = (float)atof(getenv("SH_CAM_H"));
     G.wx_set = 1;
     if (!e) { fprintf(stderr, "shire: scene %d: no suitable road found\n", sc); return; }
     place_player(e, s, dir);

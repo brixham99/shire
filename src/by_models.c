@@ -553,7 +553,7 @@ static void build_modelx(void) {
     for (int s = -1; s <= 1; s += 2) box(v3(s * 0.88f - 0.02f, 0.55f, -1.00f), v3(s * 0.88f + 0.02f, 1.04f, 0.96f));
     /* steering wheel on the right (-x, RHD UK spec) */
     BR.col = v3(0.06f, 0.06f, 0.065f);
-    { vec3 sw = v3(-0.40f, 1.01f, 0.44f);
+    { vec3 sw = v3(-0.40f, 1.07f, 0.50f);
       for (int k = 0; k < 20; k++) {
           float a0 = TAU * k / 20, a1 = TAU * (k + 1) / 20, rr = 0.17f;
           vec3 p0 = v3(sw.x + cosf(a0) * rr, sw.y + sinf(a0) * rr * 0.9f, sw.z + sinf(a0) * rr * 0.35f);
