@@ -52,3 +52,28 @@ Verified commit `a2cdcb8` on the real display (`1920x1080@60Hz`, `1280x720` nati
 - Baseline (`14c0dac`): `shots/polish/before/`
 - Current Pi 5 V3D (`a2cdcb8`): `shots/polish/after/` & `screenshots/final_s1.png`..`final_s9.png`
 - Side-by-side comparisons: `shots/polish/compare/cmp_*.png`
+
+### Phase 3 (Final Polish Pass — `28c7db1`)
+- **`28c7db1` — Iteration 9 (Smoked Tesla Glass Tint, Cockpit RHD Steering Wheel & Camera Presets):**
+  - Deepened exterior smoked privacy glass tint in `shaders/glass.fs` (`baseTint = vec3(0.008, 0.011, 0.016)`, tighter sky-reflection weighting, sharper specular `pow(..., 320.0)`) so the Model X panoramic glass roof and side windows read as rich glossy black-tinted Tesla glass even under overcast, misty dawn (`s7`), and golden-hour (`s2`) skies.
+  - Raised the RHD Tesla steering wheel slightly (`y = 1.07 m, z = 0.50 m`) in `vm->inner` so its top rim sits naturally in the lower-right driver view alongside the 17" portrait nav screen, clean red bonnet, slim A-pillar, and animated rain wipers (`s6`).
+  - Centred Scene 2 on the crest of the stone humpback bridge (`s -= 18`) and added optional `SH_CAM_YAW` / `SH_CAM_DIST` / `SH_CAM_H` env overrides for repeatable same-camera regression shots.
+
+## Final Real-Display Verification (`28c7db1`, Raspberry Pi 5, `tty7`, 125-Second Free Drive)
+- **Duration & FPS:** `3710 frames in 123.9 s (29.9 fps)` — rock-solid locked 30 fps.
+- **Flip / Vblank pacing:** `3706 flips over 7418 vblanks (0 busy retries, 0 dropped)`.
+- **OpenGL ES errors:** `0 GL errors`.
+- **Audio:** `23227 blocks written, 0 write errors, worst block synth 1.34 ms of 5.33 ms`.
+- **VT return:** Exited with status `0`; active console returned cleanly to `tty1` (`cage` untouched).
+
+## Final Same-Camera Before/After Comparisons (`14c0dac` vs `28c7db1` Pi 5 V3D)
+- Model X side profile: `shots/polish/compare/cmp_car_side.png`
+- Model X rear three-quarter: `shots/polish/compare/cmp_car_rear.png`
+- Model X front three-quarter: `shots/polish/compare/cmp_car_front.png`
+- Rain cockpit (`s6`): `shots/polish/compare/cmp_s6_cockpit.png`
+- Humpback bridge (`s2`): `shots/polish/compare/cmp_s2_bridge.png`
+- Hedgerows close-up (`s8`): `shots/polish/compare/cmp_s8_hedges.png`
+- Narrow lane & bridge parapet (`s9`): `shots/polish/compare/cmp_s9_lane.png`
+- Night headlights (`s5`): `shots/polish/compare/cmp_s5_night.png`
+- Misty dawn lake (`s7`): `shots/polish/compare/cmp_s7_lake.png`
+- 9-scene Pi 5 V3D contact sheet: `shots/polish/after/contact-sheet.png`
