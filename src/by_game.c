@@ -573,7 +573,7 @@ static void camera_update(mgs_input *in, float dt) {
         fov = 56 + fminf(fabsf(G.speed) * 0.35f, 6);
         break; }
     case CAM_COCKPIT: case CAM_BONNET: {
-        vec3 lp = G.cam_mode == CAM_COCKPIT ? v3(-0.4f, 1.36f, -0.02f) : v3(0, 1.12f, 1.75f);
+        vec3 lp = G.cam_mode == CAM_COCKPIT ? v3(-0.34f, 1.42f, 0.14f) : v3(0, 1.22f, 1.85f);
         float cp = cosf(G.pitch), sp = sinf(G.pitch);
         float ly2 = lp.y * cp + lp.z * sp, lz2 = -lp.y * sp + lp.z * cp;
         double cx = G.px + fx * lz2 + fz * lp.x, cz = G.pz + fz * lz2 - fx * lp.x;

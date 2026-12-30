@@ -118,7 +118,7 @@ static void draw_vehicle(const vdraw *d, int prog, int part) {
             float a = 0.12f + sw * 1.45f;
             vec3 dir = v3_add(v3_scale(v3(-1, 0, 0), cosf(a)), v3_scale(upg, sinf(a)));
             vec3 X = dir, Y = nrm, Z = v3_cross(X, Y);
-            mat4 W = m4_from_basis(X, Y, Z, v3(k ? 0.12f : 0.82f, 1.04f, 1.05f));
+            mat4 W = m4_from_basis(X, Y, Z, v3(k ? 0.12f : 0.82f, 1.15f, 1.26f));
             set_model(prog, m4_mul(d->M, W));
             draw_mesh(R.vaoVeh[d->type][4], R.nveh[d->type][4]);
         }
@@ -282,9 +282,7 @@ static void render_frame(float aspect) {
         if (!sphere_in_frustum(R.fr, v3_add(p, v3(0, 1, 0)), 4)) continue;
         int inside = VD[k].own && G.cam_mode == CAM_COCKPIT;
         glUniform4f(R.U[P_WORLD].mode, 0, 0, inside ? 1 : 0, 0);
-        if (inside) glDisable(GL_CULL_FACE);
         draw_vehicle(&VD[k], P_WORLD, 0);
-        if (inside) glEnable(GL_CULL_FACE);
     }
     glUniform4f(R.U[P_WORLD].mode, 0, 0, 0, 0);
     glUniform4f(R.U[P_WORLD].paint, 0, 0, 0, 0);

@@ -187,9 +187,9 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
         S[i][3] = v3(w * 1.015f, lerpf(lo, ys, 0.52f), z);
         S[i][4] = v3(w * 0.995f * pinch, ys - 0.06f, z);
         S[i][5] = v3(w * 0.955f * pinch, ys, z);
-        S[i][6] = v3(lerpf(w * 0.93f, wr * 1.04f, g * 0.52f) * pinch, ys + (yt - ys) * 0.44f, z);
-        S[i][7] = v3(lerpf(w * 0.89f, wr, g) * pinch, ys + (yt - ys) * 0.84f, z);
-        S[i][8] = v3(lerpf(w * 0.78f, wr * 0.88f, g) * pinch, yt - 0.032f, z);
+        S[i][6] = v3(lerpf(w * 0.94f, wr * 1.05f, g * 0.55f) * pinch, ys + (yt - ys) * 0.48f, z);
+        S[i][7] = v3(lerpf(w * 0.89f, wr * 1.01f, g) * pinch, ys + (yt - ys) * 0.87f, z);
+        S[i][8] = v3(lerpf(w * 0.82f, wr * 0.92f, g) * pinch, yt - 0.024f, z);
         S[i][9] = v3(lerpf(w * 0.54f, wr * 0.62f, g) * pinch, yt - 0.010f, z);
         S[i][10] = v3(lerpf(w * 0.26f, wr * 0.30f, g) * pinch, yt - 0.002f, z);
         S[i][11] = v3(0, yt + 0.003f, z);
@@ -355,37 +355,41 @@ static void build_wheel(vmodel *vm, float r, float w, int style) {
 
 static void build_modelx(void) {
     vmodel *vm = &VM[VT_MODELX];
-    vm->len = 5.05f; vm->wid = 2.00f; vm->hgt = 1.68f; vm->wheelbase = 2.965f; vm->track = 1.72f; vm->wheel_r = 0.39f;
-    vm->front_axle = 1.48f; vm->rear_axle = -1.485f; vm->paint = rgb(162, 12, 18);   /* Tesla Ultra/Multi-Coat Red */
-    /* unmistakable Model X crossover teardrop profile:
-     * u=0 rear bumper -> sloping fastback hatch (0.06..0.24) -> high arched roof dome (peak 1.68 at 0.44)
-     * -> sweeping panoramic windscreen (0.54..0.74) -> smooth sculpted bonnet (0.74..0.94) -> rounded grille-less nose (0.94..1.0) */
+    vm->len = 5.04f; vm->wid = 2.00f; vm->hgt = 1.70f; vm->wheelbase = 2.965f; vm->track = 1.76f; vm->wheel_r = 0.405f;
+    vm->front_axle = 1.48f; vm->rear_axle = -1.485f; vm->paint = rgb(166, 14, 20);   /* Tesla Multi-Coat Red */
+    /* True tall bulbous Tesla Model X crossover SUV silhouette (5.04m L x 2.00m W x 1.70m H):
+     * - High, short, rounded tail (1.24m at u=0.05) sweeping smoothly up the fastback hatch
+     * - Full high dome roof peaking at 1.70m (u=0.40..0.52) over both front & falcon-wing rows
+     * - Long steeply-raked panoramic windscreen (u=0.56..0.78)
+     * - Short, high, chunky rounded bonnet & nose (1.06m at u=0.84 -> 0.88m at u=0.95 -> 0.64m at u=0.99) */
     static const float top[] = {
-        0.00f, 0.90f,  0.025f, 1.06f, 0.06f, 1.14f,  0.14f, 1.36f,  0.24f, 1.56f,
-        0.34f, 1.65f,  0.44f, 1.68f,  0.54f, 1.64f,  0.62f, 1.49f,  0.68f, 1.29f,
-        0.74f, 1.07f,  0.80f, 1.01f,  0.88f, 0.92f,  0.95f, 0.78f,  0.985f, 0.64f, 1.00f, 0.50f
+        0.00f, 1.00f,  0.025f, 1.16f, 0.055f, 1.24f, 0.13f, 1.44f,  0.23f, 1.60f,
+        0.33f, 1.68f,  0.44f, 1.70f,  0.54f, 1.67f,  0.63f, 1.54f,  0.71f, 1.34f,
+        0.78f, 1.12f,  0.85f, 1.03f,  0.92f, 0.92f,  0.97f, 0.77f,  0.995f, 0.58f, 1.00f, 0.46f
     };
+    /* Rising SUV beltline: high chunky doors (1.06m front rising to 1.18m rear haunch!) */
     static const float belt[] = {
-        0.00f, 0.88f,  0.05f, 1.06f,  0.20f, 1.09f,  0.45f, 1.06f,  0.68f, 1.03f,
-        0.75f, 1.00f,  0.86f, 0.90f,  0.95f, 0.76f,  1.00f, 0.49f
+        0.00f, 0.98f,  0.05f, 1.18f,  0.18f, 1.20f,  0.42f, 1.14f,  0.66f, 1.09f,
+        0.78f, 1.06f,  0.89f, 0.94f,  0.96f, 0.78f,  1.00f, 0.46f
     };
+    /* High SUV ground clearance (~0.24m rocker, 0.36m front/rear bumper aprons) */
     static const float bot[] = {
-        0.00f, 0.40f,  0.06f, 0.29f,  0.93f, 0.29f,  0.98f, 0.34f,  1.00f, 0.42f
+        0.00f, 0.40f,  0.06f, 0.25f,  0.93f, 0.25f,  0.98f, 0.32f,  1.00f, 0.42f
     };
     static const float wid[] = {
-        0.00f, 0.68f,  0.03f, 0.88f,  0.10f, 0.97f,  0.20f, 1.00f,
-        0.82f, 1.00f,  0.92f, 0.94f,  0.97f, 0.82f,  1.00f, 0.60f
+        0.00f, 0.72f,  0.03f, 0.90f,  0.10f, 0.98f,  0.20f, 1.00f,
+        0.82f, 1.00f,  0.92f, 0.95f,  0.97f, 0.84f,  1.00f, 0.64f
     };
     static const float roofw[] = {
-        0.00f, 0.62f,  0.10f, 0.73f,  0.28f, 0.78f,  0.50f, 0.80f,
-        0.68f, 0.83f,  0.78f, 0.80f,  1.00f, 0.58f
+        0.00f, 0.66f,  0.10f, 0.76f,  0.28f, 0.81f,  0.50f, 0.83f,
+        0.68f, 0.84f,  0.79f, 0.81f,  1.00f, 0.60f
     };
     carprof cp = { top, belt, bot, wid, roofw, 16, 9, 5, 8, 7, vm->len,
-                   0.12f, 0.68f, 0.43f, 0.74f, 0.06f, 0.22f, 1,
-                   vm->rear_axle, vm->front_axle, vm->wheel_r + 0.065f, vm->wheel_r, 1 };
+                   0.12f, 0.72f, 0.46f, 0.78f, 0.055f, 0.22f, 1,
+                   vm->rear_axle, vm->front_axle, vm->wheel_r + 0.062f, vm->wheel_r, 1 };
     loft_body(vm, &cp, vm->paint);
 
-    /* wheel-well housings: dark inner arches behind each wheel */
+    /* wheel-well housings: dark inner arches behind each 22" wheel */
     BR.m = &vm->body; BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.02f, 0.02f, 0.022f);
     for (int ax = 0; ax < 2; ax++) {
         float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r, R0 = cp.arch_r - 0.005f;
@@ -401,107 +405,109 @@ static void build_modelx(void) {
     }
     BR.m = &vm->body; br_reset();
 
-    /* sleek matte-black crossover wheel-arch flares */
-    BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.03f, 0.03f, 0.033f);
+    /* signature Model X matte-black SUV wheel-arch flares */
+    BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.028f, 0.028f, 0.030f);
     for (int ax = 0; ax < 2; ax++) for (int s = -1; s <= 1; s += 2) {
         float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r;
-        float uu = zc / vm->len + 0.5f, x = s * (pw_lerp(wid, 8, uu) * 1.008f + 0.004f);
-        float r0 = vm->wheel_r + 0.062f, r1 = vm->wheel_r + 0.112f;
+        float R0 = cp.arch_r, R1 = cp.arch_r + 0.056f;
+        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 1.005f;
         for (int k = 0; k < 16; k++) {
-            float a0 = 0.04f + (PI - 0.08f) * k / 16, a1 = 0.04f + (PI - 0.08f) * (k + 1) / 16;
-            vec3 p0 = v3(x, yc + sinf(a0) * r0, zc + cosf(a0) * r0), p1 = v3(x, yc + sinf(a0) * r1, zc + cosf(a0) * r1);
-            vec3 p2 = v3(x, yc + sinf(a1) * r1, zc + cosf(a1) * r1), p3 = v3(x, yc + sinf(a1) * r0, zc + cosf(a1) * r0);
-            vec3 n = v3((float)s, 0, 0);
-            if (s > 0) { tri_n(p0, p2, p1, n, n, n, 0, 0, 1, 1, 1, 0); tri_n(p0, p3, p2, n, n, n, 0, 0, 0, 1, 1, 1); }
-            else { tri_n(p0, p1, p2, n, n, n, 0, 0, 1, 0, 1, 1); tri_n(p0, p2, p3, n, n, n, 0, 0, 1, 1, 0, 1); }
+            float a0 = lerpf(0.14f, PI - 0.14f, k / 16.f), a1 = lerpf(0.14f, PI - 0.14f, (k + 1) / 16.f);
+            vec3 p0 = v3(s * xw, yc + sinf(a0) * R0, zc + cosf(a0) * R0);
+            vec3 p1 = v3(s * (xw + 0.022f), yc + sinf(a0) * R1, zc + cosf(a0) * R1);
+            vec3 p2 = v3(s * (xw + 0.022f), yc + sinf(a1) * R1, zc + cosf(a1) * R1);
+            vec3 p3 = v3(s * xw, yc + sinf(a1) * R0, zc + cosf(a1) * R0);
+            vec3 n = v3((float)s, 0.1f, 0);
+            if (s > 0) { tri_n(p0, p1, p2, n, n, n, 0, 0, 1, 0, 1, 1); tri_n(p0, p2, p3, n, n, n, 0, 0, 1, 1, 0, 1); }
+            else { tri_n(p0, p2, p1, n, n, n, 0, 0, 1, 1, 1, 0); tri_n(p0, p3, p2, n, n, n, 0, 0, 0, 1, 1, 1); }
         }
     }
 
-    /* slim dark-chrome window belt surround + signature flush chrome door handles meeting at B-pillar */
-    BR.mat = M_CHROME; BR.col = v3(0.45f, 0.47f, 0.50f);
+    /* chrome window-belt trim + flush chrome door handles meeting at the B-pillar */
+    BR.mat = M_CHROME; BR.col = v3(0.66f, 0.68f, 0.71f);
     for (int s = -1; s <= 1; s += 2) {
-        for (int k = 0; k < 16; k++) {
-            float u0 = 0.12f + (0.68f - 0.12f) * k / 16, u1 = 0.12f + (0.68f - 0.12f) * (k + 1) / 16;
-            float z0 = (u0 - 0.5f) * vm->len, z1 = (u1 - 0.5f) * vm->len;
+        for (int k = 0; k < 14; k++) {
+            float u0 = lerpf(0.13f, 0.71f, k / 14.f), u1 = lerpf(0.13f, 0.71f, (k + 1) / 14.f);
+            float x0 = pw_lerp(wid, 8, u0) * 0.968f, x1 = pw_lerp(wid, 8, u1) * 0.968f;
             float y0 = pw_lerp(belt, 9, u0), y1 = pw_lerp(belt, 9, u1);
-            float x0 = s * (pw_lerp(wid, 8, u0) * 0.958f + 0.005f), x1 = s * (pw_lerp(wid, 8, u1) * 0.958f + 0.005f);
-            vec3 n = v3((float)s, 0.25f, 0);
-            vec3 a = v3(x0, y0 - 0.011f, z0), b = v3(x1, y1 - 0.011f, z1), c = v3(x1, y1 + 0.011f, z1), d = v3(x0, y0 + 0.011f, z0);
+            float z0 = (u0 - 0.5f) * vm->len, z1 = (u1 - 0.5f) * vm->len;
+            vec3 a = v3(s * x0, y0 - 0.015f, z0), b = v3(s * x0, y0 + 0.014f, z0), c = v3(s * x1, y1 + 0.014f, z1), d = v3(s * x1, y1 - 0.015f, z1);
+            vec3 n = v3((float)s, 0.1f, 0);
             if (s > 0) { tri_n(a, c, b, n, n, n, 0, 0, 1, 1, 1, 0); tri_n(a, d, c, n, n, n, 0, 0, 0, 1, 1, 1); }
             else { tri_n(a, b, c, n, n, n, 0, 0, 1, 0, 1, 1); tri_n(a, c, d, n, n, n, 0, 0, 1, 1, 0, 1); }
         }
-        /* signature Model X flush door handles side-by-side at B-pillar */
+        /* signature Model X flush chrome door handles side-by-side at B-pillar */
         float hx = s * 1.008f;
-        box(v3(hx - 0.012f, 0.96f, -0.52f), v3(hx + 0.012f, 0.995f, -0.36f));
-        box(v3(hx - 0.012f, 0.96f, -0.30f), v3(hx + 0.012f, 0.995f, -0.14f));
+        box(v3(hx - 0.012f, 1.04f, -0.52f), v3(hx + 0.012f, 1.075f, -0.35f));
+        box(v3(hx - 0.012f, 1.04f, -0.29f), v3(hx + 0.012f, 1.075f, -0.12f));
     }
 
-    /* smooth nose lower matte-black intake slot + silver Tesla T nose emblem */
+    /* smooth grille-less nose: lower matte-black intake slot, slim upper moustache vent & silver Tesla T emblem */
     float fz = vm->len * 0.5f;
     BR.mat = M_OPAQUE; BR.col = v3(0.025f, 0.025f, 0.028f);
-    box(v3(-0.56f, 0.34f, fz - 0.09f), v3(0.56f, 0.43f, fz + 0.02f));
-    /* subtle side aero vent blades on front bumper */
+    box(v3(-0.60f, 0.34f, fz - 0.09f), v3(0.60f, 0.44f, fz + 0.02f));            /* lower bumper intake */
+    box(v3(-0.24f, 0.73f, fz - 0.07f), v3(0.24f, 0.755f, fz - 0.01f));           /* slim Model X upper nose vent */
     for (int s = -1; s <= 1; s += 2) {
-        box(v3(s * 0.64f - 0.09f, 0.42f, fz - 0.16f), v3(s * 0.64f + 0.09f, 0.47f, fz - 0.04f));
+        box(v3(s * 0.62f - 0.09f, 0.42f, fz - 0.19f), v3(s * 0.62f + 0.09f, 0.48f, fz - 0.07f)); /* fog/aero intake */
     }
-    /* silver Tesla T badge on smooth nose */
-    BR.mat = M_CHROME; BR.col = v3(0.75f, 0.77f, 0.80f);
-    box(v3(-0.052f, 0.69f, fz - 0.04f), v3(0.052f, 0.706f, fz + 0.015f));
-    box(v3(-0.013f, 0.62f, fz - 0.03f), v3(0.013f, 0.695f, fz + 0.022f));
+    BR.mat = M_CHROME; BR.col = v3(0.78f, 0.80f, 0.83f);
+    box(v3(-0.052f, 0.755f, fz - 0.06f), v3(0.052f, 0.772f, fz + 0.005f));       /* front Tesla T top */
+    box(v3(-0.013f, 0.680f, fz - 0.05f), v3(0.013f, 0.760f, fz + 0.008f));       /* front Tesla T stem */
 
-    /* sleek matte-black integrated rear lip spoiler + rear lower diffuser + chrome tailgate bar + Tesla T */
+    /* matte-black integrated rear lip spoiler + rear lower SUV diffuser + chrome tailgate bar + Tesla T */
     BR.mat = M_OPAQUE; BR.col = v3(0.03f, 0.03f, 0.034f);
-    box(v3(-0.68f, 1.125f, -fz + 0.11f), v3(0.68f, 1.168f, -fz + 0.24f));        /* rear lip spoiler */
-    box(v3(-0.62f, 0.34f, -fz - 0.01f), v3(0.62f, 0.45f, -fz + 0.12f));          /* rear lower diffuser */
-    BR.mat = M_CHROME; BR.col = v3(0.62f, 0.64f, 0.67f);
-    box(v3(-0.56f, 0.995f, -fz - 0.012f), v3(0.56f, 1.022f, -fz + 0.04f));       /* tailgate chrome bar */
-    box(v3(-0.045f, 1.075f, -fz - 0.005f), v3(0.045f, 1.090f, -fz + 0.04f));     /* rear T top */
-    box(v3(-0.012f, 1.025f, -fz - 0.005f), v3(0.012f, 1.080f, -fz + 0.04f));     /* rear T stem */
+    box(v3(-0.68f, 1.228f, -fz + 0.16f), v3(0.68f, 1.268f, -fz + 0.29f));        /* rear lip spoiler tucked flush */
+    box(v3(-0.68f, 0.34f, -fz - 0.01f), v3(0.68f, 0.47f, -fz + 0.12f));          /* rear SUV lower diffuser */
+    BR.mat = M_CHROME; BR.col = v3(0.65f, 0.67f, 0.70f);
+    box(v3(-0.58f, 1.095f, -fz - 0.014f), v3(0.58f, 1.124f, -fz + 0.04f));       /* tailgate chrome bar */
+    box(v3(-0.048f, 1.175f, -fz - 0.008f), v3(0.048f, 1.192f, -fz + 0.04f));     /* rear T top */
+    box(v3(-0.013f, 1.125f, -fz - 0.008f), v3(0.013f, 1.182f, -fz + 0.04f));     /* rear T stem */
 
     /* UK NUMBER PLATES: White front OP26 SHR + Yellow rear OP26 SHR (0.52m x 0.112m) */
-    plate_quad(v3(0.0f, 0.48f,  fz + 0.035f), 0.26f, 0.056f, v3_norm(v3(0, -0.04f,  1)), 0);
-    plate_quad(v3(0.0f, 0.77f, -fz - 0.035f), 0.26f, 0.056f, v3_norm(v3(0,  0.06f, -1)), 1);
+    plate_quad(v3(0.0f, 0.50f,  fz + 0.045f), 0.26f, 0.056f, v3_norm(v3(0, -0.04f,  1)), 0);
+    plate_quad(v3(0.0f, 0.84f, -fz - 0.035f), 0.26f, 0.056f, v3_norm(v3(0,  0.06f, -1)), 1);
 
-    /* sleek flush LED headlights, DRLs, wrap-around LED tail light bars, centre brake bar (all tucked cleanly into body!) */
+    /* sleek flush LED headlights, DRL brows, wrap-around LED tail light bars, centre brake bar */
     for (int s = -1; s <= 1; s += 2) {
-        /* dark recessed headlight housing + slim white LED + crisp DRL brow */
-        vec3 hn = v3_norm(v3(s * 0.40f, 0.22f, 1.0f));
-        lamp_quad(v3(s * 0.60f, 0.70f, fz - 0.14f), 0.16f, 0.042f, hn, 0, v3(0.04f, 0.04f, 0.05f));
-        lamp_quad(v3(s * 0.60f, 0.70f, fz - 0.128f), 0.14f, 0.025f, hn, LAMP_HEAD, v3(0.95f, 0.97f, 1.0f));
-        lamp_quad(v3(s * 0.59f, 0.730f, fz - 0.132f), 0.15f, 0.008f, hn, LAMP_DRL, v3(1.0f, 1.0f, 1.0f));
-        lamp_quad(v3(s * 0.78f, 0.68f, fz - 0.26f), 0.042f, 0.016f, v3_norm(v3(s, 0.1f, 0.55f)), LAMP_IND, v3(1, 0.6f, 0.1f));
-        /* tucked slim LED tail light bar (x=0.52 so it sits 100% flush inside the curved rear corner!) */
-        vec3 tn = v3_norm(v3(s * 0.30f, 0.08f, -1.0f));
-        lamp_quad(v3(s * 0.52f, 0.985f, -fz + 0.005f), 0.165f, 0.032f, tn, 0, v3(0.12f, 0.01f, 0.01f));
-        lamp_quad(v3(s * 0.52f, 0.985f, -fz - 0.005f), 0.152f, 0.020f, tn, LAMP_TAIL, v3(1.0f, 0.04f, 0.03f));
-        lamp_quad(v3(s * 0.50f, 0.958f, -fz - 0.005f), 0.11f, 0.014f, tn, LAMP_BRAKE, v3(1.0f, 0.02f, 0.02f));
-        lamp_quad(v3(s * 0.38f, 0.945f, -fz - 0.005f), 0.055f, 0.012f, v3(0, 0, -1), LAMP_REV, v3(1, 1, 1));
-        lamp_quad(v3(s * 0.70f, 0.975f, -fz + 0.11f), 0.042f, 0.016f, v3_norm(v3(s, 0, -0.55f)), LAMP_IND, v3(1, 0.6f, 0.1f));
+        vec3 hn = v3_norm(v3(s * 0.36f, 0.24f, 1.0f));
+        lamp_quad(v3(s * 0.56f, 0.78f, fz - 0.125f), 0.17f, 0.042f, hn, 0, v3(0.04f, 0.04f, 0.05f));
+        lamp_quad(v3(s * 0.56f, 0.78f, fz - 0.112f), 0.15f, 0.024f, hn, LAMP_HEAD, v3(0.95f, 0.97f, 1.0f));
+        lamp_quad(v3(s * 0.55f, 0.812f, fz - 0.116f), 0.16f, 0.008f, hn, LAMP_DRL, v3(1.0f, 1.0f, 1.0f));
+        lamp_quad(v3(s * 0.76f, 0.76f, fz - 0.24f), 0.042f, 0.016f, v3_norm(v3(s, 0.1f, 0.55f)), LAMP_IND, v3(1, 0.6f, 0.1f));
+        vec3 tn = v3_norm(v3(s * 0.28f, 0.08f, -1.0f));
+        lamp_quad(v3(s * 0.54f, 1.085f, -fz + 0.005f), 0.175f, 0.036f, tn, 0, v3(0.12f, 0.01f, 0.01f));
+        lamp_quad(v3(s * 0.54f, 1.085f, -fz - 0.006f), 0.162f, 0.022f, tn, LAMP_TAIL, v3(1.0f, 0.04f, 0.03f));
+        lamp_quad(v3(s * 0.52f, 1.055f, -fz - 0.006f), 0.115f, 0.015f, tn, LAMP_BRAKE, v3(1.0f, 0.02f, 0.02f));
+        lamp_quad(v3(s * 0.40f, 1.042f, -fz - 0.006f), 0.055f, 0.012f, v3(0, 0, -1), LAMP_REV, v3(1, 1, 1));
+        lamp_quad(v3(s * 0.72f, 1.075f, -fz + 0.11f), 0.044f, 0.016f, v3_norm(v3(s, 0, -0.55f)), LAMP_IND, v3(1, 0.6f, 0.1f));
     }
-    /* high-mounted centre LED brake strip under rear glass */
-    lamp_quad(v3(0.0f, 1.48f, -fz + 0.95f), 0.18f, 0.012f, v3_norm(v3(0, 0.35f, -1)), LAMP_BRAKE, v3(1.0f, 0.03f, 0.02f));
+    lamp_quad(v3(0.0f, 1.54f, -fz + 0.92f), 0.19f, 0.014f, v3_norm(v3(0, 0.35f, -1)), LAMP_BRAKE, v3(1.0f, 0.03f, 0.02f));
 
     /* aerodynamic wing mirrors on slim black stalks */
     BR.m = &vm->body;
     for (int s = -1; s <= 1; s += 2) {
-        br_place(s * 1.00f, 1.09f, 0.56f, 0, 1);
+        br_place(s * 1.00f, 1.15f, 0.62f, 0, 1);
         BR.mat = M_OPAQUE; BR.col = v3(0.025f, 0.025f, 0.028f);
         box(v3(-0.04f, -0.04f, -0.025f), v3(0.04f, 0.01f, 0.025f));
         BR.mat = M_PAINT; BR.col = vm->paint;
-        blob(v3(s * 0.07f, 0.015f, 0), 0.095f, 0.065f, 0.115f, 6, 8, 0, 3);
+        blob(v3(s * 0.07f, 0.015f, 0), 0.095f, 0.068f, 0.115f, 6, 8, 0, 3);
         br_reset();
     }
 
-    /* interior: sleek Model X dash, properly framed centre touchscreen, driver binnacle, seats, A-pillars */
+    /* interior: tall Model X SUV dash, 17" centre touchscreen, driver binnacle, seats */
     BR.m = &vm->inner; br_reset(); BR.layer = 0; BR.mat = M_OPAQUE;
     BR.col = v3(0.04f, 0.042f, 0.046f);
-    box(v3(-0.90f, 0.64f, 0.56f), v3(0.90f, 0.96f, 1.06f));                 /* sculpted black dash */
-    BR.col = v3(0.32f, 0.24f, 0.18f); box(v3(-0.88f, 0.87f, 0.555f), v3(0.88f, 0.91f, 0.68f));   /* walnut wood trim */
+    box(v3(-0.90f, 0.72f, 0.64f), v3(0.90f, 1.04f, 1.18f));                 /* sculpted black dash */
+    BR.col = v3(0.32f, 0.24f, 0.18f); box(v3(-0.88f, 0.95f, 0.635f), v3(0.88f, 0.99f, 0.76f));   /* walnut wood trim */
     BR.col = v3(0.04f, 0.042f, 0.046f);
-    box(v3(-0.17f, 0.36f, -0.2f), v3(0.17f, 0.64f, 0.72f));                 /* centre console */
-    /* exterior painted A-pillars frame the windscreen cleanly from inside too */
-    {   /* 17" Tesla centre touchscreen: tucked cleanly below windscreen sightline so it never obscures the road */
-        vec3 n = v3_norm(v3(0, 0.18f, -1)), c = v3(0.02f, 1.02f, 0.54f);
+    box(v3(-0.17f, 0.40f, -0.2f), v3(0.17f, 0.72f, 0.80f));                 /* centre console */
+    /* slim, realistic dark-fabric interior A-pillars at far edges of the panoramic windscreen */
+    BR.col = v3(0.08f, 0.08f, 0.085f);
+    for (int s = -1; s <= 1; s += 2) {
+        tube(v3(s * 0.88f, 1.02f, 1.18f), v3(s * 0.78f, 1.62f, 0.32f), 0.032f, 0.030f, 6, 1);
+    }
+    {   /* 17" Tesla centre touchscreen */
+        vec3 n = v3_norm(v3(0, 0.18f, -1)), c = v3(0.02f, 1.09f, 0.62f);
         vec3 ux = v3(1, 0, 0), uy = v3_norm(v3_cross(n, ux)); if (uy.y < 0) uy = v3_scale(uy, -1);
         lamp_quad(c, 0.135f, 0.145f, n, 0, v3(0.015f, 0.015f, 0.018f));
         lamp_quad(v3_add(c, v3_scale(n, 0.004f)), 0.122f, 0.132f, n, LAMP_SCREEN, v3(0.14f, 0.18f, 0.16f));
@@ -519,43 +525,48 @@ static void build_modelx(void) {
         }
         lamp_quad(v3_add(c, v3_scale(n, 0.013f)), 0.009f, 0.009f, n, LAMP_SCREEN, v3(0.18f, 0.55f, 1.0f));
         lamp_quad(v3_add(v3_add(c, v3_scale(n, 0.010f)), v3_scale(uy, 0.115f)), 0.122f, 0.016f, n, LAMP_SCREEN, v3(0.06f, 0.06f, 0.07f));
-        /* driver instrument display behind the wheel */
+        /* driver instrument binnacle behind the wheel */
         BR.mat = M_OPAQUE; BR.col = v3(0.015f, 0.015f, 0.018f);
-        box(v3(-0.56f, 0.93f, 0.60f), v3(-0.24f, 1.04f, 0.66f));
-        lamp_quad(v3(-0.40f, 0.985f, 0.595f), 0.14f, 0.045f, v3_norm(v3(0, 0.25f, -1)), LAMP_SCREEN, v3(0.10f, 0.11f, 0.13f));
-        lamp_quad(v3(-0.46f, 0.985f, 0.590f), 0.028f, 0.022f, v3_norm(v3(0, 0.25f, -1)), LAMP_SCREEN, v3(0.85f, 0.88f, 0.92f));
-        /* sleek frameless rear-view mirror on small stalk */
+        box(v3(-0.56f, 1.00f, 0.68f), v3(-0.24f, 1.11f, 0.74f));
+        lamp_quad(v3(-0.40f, 1.055f, 0.675f), 0.14f, 0.045f, v3_norm(v3(0, 0.25f, -1)), LAMP_SCREEN, v3(0.10f, 0.11f, 0.13f));
+        lamp_quad(v3(-0.46f, 1.055f, 0.670f), 0.028f, 0.022f, v3_norm(v3(0, 0.25f, -1)), LAMP_SCREEN, v3(0.85f, 0.88f, 0.92f));
+        /* sleek frameless rear-view mirror */
         BR.col = v3(0.02f, 0.02f, 0.02f);
-        tube(v3(0, 1.56f, 0.22f), v3(0, 1.48f, 0.16f), 0.012f, 0.010f, 5, 1);
-        box(v3(-0.11f, 1.44f, 0.13f), v3(0.11f, 1.50f, 0.16f));
-        BR.col = v3(0.22f, 0.24f, 0.28f); BR.mat = M_CHROME; box(v3(-0.105f, 1.445f, 0.125f), v3(0.105f, 1.495f, 0.13f));
+        tube(v3(0, 1.62f, 0.28f), v3(0, 1.54f, 0.22f), 0.012f, 0.010f, 5, 1);
+        box(v3(-0.11f, 1.50f, 0.19f), v3(0.11f, 1.56f, 0.22f));
+        BR.col = v3(0.22f, 0.24f, 0.28f); BR.mat = M_CHROME; box(v3(-0.105f, 1.505f, 0.185f), v3(0.105f, 1.555f, 0.19f));
         BR.mat = M_OPAQUE;
     }
     /* seats (dark charcoal vegan leather) */
     for (int s = -1; s <= 1; s += 2) {
         BR.col = v3(0.10f, 0.10f, 0.105f);
-        box(v3(s * 0.40f - 0.26f, 0.36f, -0.35f), v3(s * 0.40f + 0.26f, 0.55f, 0.14f));
-        box(v3(s * 0.40f - 0.25f, 0.50f, -0.44f), v3(s * 0.40f + 0.25f, 1.22f, -0.32f));
-        box(v3(s * 0.40f - 0.11f, 1.22f, -0.44f), v3(s * 0.40f + 0.11f, 1.38f, -0.35f));
+        box(v3(s * 0.40f - 0.26f, 0.42f, -0.35f), v3(s * 0.40f + 0.26f, 0.61f, 0.14f));
+        box(v3(s * 0.40f - 0.25f, 0.56f, -0.44f), v3(s * 0.40f + 0.25f, 1.28f, -0.32f));
+        box(v3(s * 0.40f - 0.11f, 1.28f, -0.44f), v3(s * 0.40f + 0.11f, 1.44f, -0.35f));
     }
-    BR.col = v3(0.095f, 0.095f, 0.10f); box(v3(-0.78f, 0.45f, -1.02f), v3(0.78f, 1.14f, -0.62f));
+    BR.col = v3(0.095f, 0.095f, 0.10f); box(v3(-0.78f, 0.50f, -1.02f), v3(0.78f, 1.20f, -0.62f));
     BR.col = v3(0.06f, 0.06f, 0.065f);
-    for (int s = -1; s <= 1; s += 2) box(v3(s * 0.88f - 0.02f, 0.50f, -1.00f), v3(s * 0.88f + 0.02f, 0.96f, 0.92f));
+    for (int s = -1; s <= 1; s += 2) box(v3(s * 0.88f - 0.02f, 0.55f, -1.00f), v3(s * 0.88f + 0.02f, 1.04f, 0.96f));
     /* steering wheel on the right (-x, RHD UK spec) */
-    BR.col = v3(0.035f, 0.035f, 0.038f);
-    { vec3 c = v3(-0.40f, 0.98f, 0.42f); vec3 ax = v3_norm(v3(0, 0.42f, -1));
-      vec3 u, w; frame_of(ax, &u, &w);
-      for (int k = 0; k < 24; k++) { float a0 = TAU * k / 24, a1 = TAU * (k + 1) / 24;
-        vec3 p0 = v3_add(c, v3_add(v3_scale(u, cosf(a0) * 0.185f), v3_scale(w, sinf(a0) * 0.185f))), p1 = v3_add(c, v3_add(v3_scale(u, cosf(a1) * 0.185f), v3_scale(w, sinf(a1) * 0.185f)));
-        tube(p0, p1, 0.018f, 0.018f, 6, 1); }
-      tube(v3_add(c, v3_scale(u, -0.175f)), v3_add(c, v3_scale(u, 0.175f)), 0.016f, 0.016f, 5, 1);
-      tube(c, v3_add(c, v3_scale(w, -0.175f)), 0.016f, 0.016f, 5, 1);
-      tube(c, v3_add(c, v3_scale(ax, -0.28f)), 0.028f, 0.038f, 6, 1); }
-    /* sleek slim wiper blade (no chunky black plank!) */
-    BR.m = &vm->wiper; br_reset(); BR.mat = M_OPAQUE; BR.col = v3(0.02f, 0.02f, 0.02f);
-    box(v3(0.0f, -0.005f, -0.006f), v3(0.58f, 0.006f, 0.006f));
-    box(v3(0.06f, -0.008f, -0.010f), v3(0.60f, 0.002f, 0.010f));
-    build_wheel(vm, vm->wheel_r, 0.27f, 0);
+    BR.col = v3(0.06f, 0.06f, 0.065f);
+    { vec3 sw = v3(-0.40f, 1.01f, 0.44f);
+      for (int k = 0; k < 20; k++) {
+          float a0 = TAU * k / 20, a1 = TAU * (k + 1) / 20, rr = 0.17f;
+          vec3 p0 = v3(sw.x + cosf(a0) * rr, sw.y + sinf(a0) * rr * 0.9f, sw.z + sinf(a0) * rr * 0.35f);
+          vec3 p1 = v3(sw.x + cosf(a1) * rr, sw.y + sinf(a1) * rr * 0.9f, sw.z + sinf(a1) * rr * 0.35f);
+          tube(p0, p1, 0.017f, 0.017f, 5, 1);
+      }
+      tube(v3(sw.x - 0.16f, sw.y, sw.z), v3(sw.x + 0.16f, sw.y, sw.z), 0.016f, 0.016f, 5, 1);
+      tube(v3(sw.x, sw.y, sw.z), v3(sw.x, sw.y - 0.15f, sw.z - 0.05f), 0.016f, 0.016f, 5, 1);
+      blob(sw, 0.062f, 0.058f, 0.038f, 4, 6, 0, 1);
+      tube(v3(sw.x, sw.y - 0.04f, sw.z + 0.04f), v3(sw.x, sw.y - 0.09f, sw.z + 0.32f), 0.035f, 0.042f, 6, 1); }
+
+    /* sleek flat wiper blade */
+    BR.m = &vm->wiper; br_reset(); BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.03f, 0.03f, 0.035f);
+    box(v3(0.0f, -0.008f, -0.006f), v3(0.62f, 0.008f, 0.006f));
+    box(v3(0.32f, -0.012f, -0.009f), v3(0.66f, 0.012f, 0.009f));
+
+    build_wheel(vm, vm->wheel_r, 0.275f, 0);
 }
 static void build_hatch(void) {
     vmodel *vm = &VM[VT_HATCH];
