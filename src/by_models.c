@@ -287,11 +287,10 @@ static vec3 mx_patch(vec3 a,vec3 b,vec3 c,vec3 d,float fu,float fl) {
 static float mx_window_rear(float l) {
     /* rear quarter window: a gently raked, slightly curved trailing edge with rounded corners,
      * rising from the belt line to the roof rail instead of meeting in a mid-height point */
-    float u = .205f - .075f * l - .018f * sinf(l * PI);
-    float corner = 1.0f - smoothstepf(.80f, 1.0f, l);
-    u += .030f * (1.0f - corner);
-    float low = smoothstepf(.16f, 0.0f, l);
-    u += .022f * low * low;
+    /* smooth raked trailing edge: no forward hook where the glass meets the roof rail */
+    float u = .214f - .030f * l - .006f * sinf(l * PI);
+    float low = smoothstepf(.18f, 0.0f, l);
+    u += .006f * low * low;
     return u;
 }
 
