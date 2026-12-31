@@ -205,3 +205,8 @@ Findings:
 - Trees: fuller nearby crown cores, more and slightly smaller leaf sprays. Distant crowns a little darker and more irregular.
 - Cockpit: lowered the door-card slabs that cut through the walnut band on the lower right.
 - Iteration 19 verified on Pi real display (3189e07): 3743 frames in 125.0 s (29.9 fps), 0 GL errors, 3739 flips over 7489 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 20 checkpoint
+- Model X: lowered the nose again and reduced its forward bulge, so the side profile tapers more like the reference wedge. Headlamps stay on the nose face; the front plate stays white.
+- Trees: distant crowns now show a trunk and leaf sprays, and mid-distance crowns have more, smaller leaf sprays, so outlines are a little more ragged.
+- Iteration 20 verified on Pi real display (102c7b3): 3736 frames in 125.0 s (29.9 fps), 0 GL errors, 3732 flips over 7485 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
