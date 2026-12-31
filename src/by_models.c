@@ -105,7 +105,7 @@ static void build_tree(int type) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r * 1.18f, ry * 1.18f, r * 1.18f, type == T_THORN ? 28 : 46, P.tile, type == T_THORN ? 1.25f : 1.85f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.42f, ry * 1.42f, r * 1.42f, type == T_THORN ? 28 : 46, P.tile, type == T_THORN ? 1.45f : 2.15f, P.leaf, seed * 31 + k);
             else canopy_cards(cc[k], r, ry, r, 4, P.tile, 2.6f, P.leaf, seed * 31 + k);
         }
     }
@@ -226,9 +226,7 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
                 if (k >= 5 && um > 0.74f && um < cp->ws1) glass = 1;
                 if (k >= 8 && um > cp->rw0 && um < cp->ws1) glass = 1;
                 /* sleek gloss-black B-pillar (dividing front & falcon-wing doors) and C-pillar */
-                if ((k == 5 || k == 6) && glass && (fabsf(um - 0.425f) < 0.016f || fabsf(um - 0.215f) < 0.013f)) { glass = 0; dark_trim = 1; }
-                /* slim dark falcon-wing roof spine bar at B-pillar */
-                if (k >= 8 && fabsf(um - 0.425f) < 0.014f) { glass = 0; dark_trim = 1; }
+                /* one continuous side window and glass roof: no dividing pillars */
                 /* slim red A-pillar / cant rail at k=7 framing the panoramic glass */
                 if (k == 7 && um >= 0.14f && um <= 0.735f) glass = 0;
             } else {
@@ -277,8 +275,8 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
             if (cp->pano_roof && end) {
                 /* long rounded nose: foremost at bumper height, upper nose recedes into the bonnet */
                 float ya = a.y, yb = b.y;
-                ba = 0.10f * expf(-((ya - 0.52f) * (ya - 0.52f)) / 0.045f) - 0.16f * smoothstepf(0.62f, 0.98f, ya);
-                bb = 0.10f * expf(-((yb - 0.52f) * (yb - 0.52f)) / 0.045f) - 0.16f * smoothstepf(0.62f, 0.98f, yb);
+                ba = 0.20f * expf(-((ya - 0.50f) * (ya - 0.50f)) / 0.055f) - 0.22f * smoothstepf(0.58f, 0.96f, ya);
+                bb = 0.20f * expf(-((yb - 0.50f) * (yb - 0.50f)) / 0.055f) - 0.22f * smoothstepf(0.58f, 0.96f, yb);
             } else if (cp->pano_roof && !end) {
                 /* curved tailgate: fullest around the plate, rolling forward into the rear glass and under the bumper */
                 float ya = a.y, yb = b.y;
@@ -422,10 +420,10 @@ static void build_modelx(void) {
      * - Long steeply-raked panoramic windscreen (u=0.56..0.78)
      * - Short, high, chunky rounded bonnet & nose (1.06m at u=0.84 -> 0.88m at u=0.95 -> 0.64m at u=0.99) */
     static const float top[] = {
-        0.00f, 1.02f,  0.03f, 1.12f,  0.07f, 1.26f,  0.12f, 1.40f,  0.18f, 1.52f,
-        0.26f, 1.63f,  0.36f, 1.69f,  0.46f, 1.70f,  0.55f, 1.66f,  0.63f, 1.52f,
-        0.70f, 1.34f,  0.76f, 1.16f,  0.82f, 1.04f,  0.88f, 0.98f,  0.93f, 0.92f,
-        0.965f, 0.82f,  0.985f, 0.70f,  1.00f, 0.56f
+        0.00f, 1.00f,  0.04f, 1.06f,  0.09f, 1.16f,  0.15f, 1.28f,  0.22f, 1.40f,
+        0.30f, 1.52f,  0.38f, 1.60f,  0.48f, 1.65f,  0.58f, 1.65f,  0.66f, 1.58f,
+        0.72f, 1.44f,  0.77f, 1.26f,  0.82f, 1.12f,  0.87f, 1.05f,  0.92f, 1.00f,
+        0.96f, 0.92f,  0.985f, 0.80f,  1.00f, 0.66f
     };
     /* Rising SUV beltline: high chunky doors (1.06m front rising to 1.18m rear haunch!) */
     static const float belt[] = {
@@ -533,8 +531,8 @@ static void build_modelx(void) {
     /* sleek flush LED headlights, DRL brows, wrap-around LED tail light bars, centre brake bar */
     for (int s = -1; s <= 1; s += 2) {
         vec3 hn = v3_norm(v3(s * 0.36f, 0.24f, 1.0f));
-        lamp_quad(v3(s * 0.56f, 0.78f, fz - 0.125f), 0.17f, 0.042f, hn, 0, v3(0.04f, 0.04f, 0.05f));
-        lamp_quad(v3(s * 0.56f, 0.78f, fz - 0.112f), 0.15f, 0.024f, hn, LAMP_HEAD, v3(0.95f, 0.97f, 1.0f));
+        lamp_quad(v3(s * 0.58f, 0.76f, fz - 0.125f), 0.24f, 0.034f, hn, 0, v3(0.04f, 0.04f, 0.05f));
+        lamp_quad(v3(s * 0.58f, 0.76f, fz - 0.112f), 0.22f, 0.018f, hn, LAMP_HEAD, v3(0.95f, 0.97f, 1.0f));
         lamp_quad(v3(s * 0.55f, 0.812f, fz - 0.116f), 0.16f, 0.008f, hn, LAMP_DRL, v3(1.0f, 1.0f, 1.0f));
         lamp_quad(v3(s * 0.76f, 0.76f, fz - 0.24f), 0.042f, 0.016f, v3_norm(v3(s, 0.1f, 0.55f)), LAMP_IND, v3(1, 0.6f, 0.1f));
         vec3 tn = v3_norm(v3(s * 0.28f, 0.08f, -1.0f));
@@ -553,7 +551,7 @@ static void build_modelx(void) {
             vec3 a = v3(x0, 0.905f, z0), b = v3(x1, 0.905f, z1), c = v3(x1, 0.955f, z1), d = v3(x0, 0.955f, z0);
             vec3 n = v3(0, 0, -1);
             tri_n(a, b, c, n, n, n, 0, 0, 1, 0, 1, 1); tri_n(a, c, d, n, n, n, 0, 0, 1, 1, 0, 1);
-            lamp_quad(v3((x0 + x1) * 0.5f, 0.930f, (z0 + z1) * 0.5f - 0.004f), (x1 - x0) * 0.48f, 0.018f, n, LAMP_TAIL, v3(0.85f, 0.04f, 0.025f));
+            lamp_quad(v3((x0 + x1) * 0.5f, 0.930f, (z0 + z1) * 0.5f - 0.004f), (x1 - x0) * 0.52f, 0.016f, n, LAMP_TAIL, v3(0.72f, 0.035f, 0.02f));
         }
     }
 
@@ -576,7 +574,7 @@ static void build_modelx(void) {
     BR.col = v3(0.04f, 0.042f, 0.046f);
     box(v3(-0.90f, 0.72f, 0.64f), v3(0.90f, 1.04f, 1.18f));                 /* sculpted black dash */
     /* curved dashboard top, dark, running forward to the base of the panoramic screen */
-    BR.mat = M_OPAQUE; BR.col = v3(0.045f, 0.046f, 0.050f); box(v3(-0.88f, 0.72f, 0.42f), v3(0.88f, 1.02f, 1.28f));
+    BR.mat = M_OPAQUE; BR.col = v3(0.16f, 0.15f, 0.135f); box(v3(-0.88f, 0.72f, 0.42f), v3(0.88f, 1.02f, 1.28f));
     for (int k = 0; k < 8; k++) {
         float z0 = lerpf(0.28f, 1.62f, k / 8.f), z1 = lerpf(0.28f, 1.62f, (k + 1) / 8.f);
         float y0 = 1.10f - 0.08f * ((z0 - 0.28f) / 1.34f) * ((z0 - 0.28f) / 1.34f);
@@ -585,8 +583,8 @@ static void build_modelx(void) {
         quad_uv(v3(-w0, y0, z0), v3(w0, y0, z0), v3(w1, y1, z1), v3(-w1, y1, z1), 0, 0, 1, 1);
     }
     BR.mat = M_OPAQUE; BR.col = v3(0.04f, 0.042f, 0.046f);
-    BR.col = v3(0.32f, 0.24f, 0.18f); box(v3(-0.88f, 0.95f, 0.635f), v3(0.88f, 0.99f, 0.76f));   /* walnut wood trim */
-    BR.col = v3(0.07f, 0.072f, 0.078f);
+    BR.col = v3(0.28f, 0.20f, 0.14f); box(v3(-0.86f, 1.092f, 0.575f), v3(0.86f, 1.104f, 0.605f));   /* walnut wood trim across the dash top */
+    BR.col = v3(0.13f, 0.125f, 0.115f);
     for (int k = 0; k < 10; k++) {
         float x0 = lerpf(-0.86f, 0.86f, k / 10.f), x1 = lerpf(-0.86f, 0.86f, (k + 1) / 10.f);
         float c0 = 1.0f - (x0 / 0.86f) * (x0 / 0.86f), c1 = 1.0f - (x1 / 0.86f) * (x1 / 0.86f);
@@ -598,8 +596,8 @@ static void build_modelx(void) {
     box(v3(-0.17f, 0.40f, -0.2f), v3(0.17f, 0.72f, 0.80f));                 /* centre console */
     /* slim, realistic dark-fabric interior A-pillars at far edges of the panoramic windscreen */
     BR.col = v3(0.055f, 0.055f, 0.058f);
-    tube(v3(-1.22f, 1.00f, 1.70f), v3(-1.08f, 1.68f, 0.55f), 0.014f, 0.010f, 6, 1);
-    tube(v3( 1.24f, 1.00f, 1.70f), v3( 1.10f, 1.68f, 0.55f), 0.014f, 0.010f, 6, 1);
+    tube(v3(-0.74f, 1.06f, 1.55f), v3(-0.66f, 1.62f, 0.62f), 0.012f, 0.009f, 6, 1);
+    tube(v3( 0.74f, 1.06f, 1.55f), v3( 0.66f, 1.62f, 0.62f), 0.012f, 0.009f, 6, 1);
     {   /* 17" Tesla centre touchscreen */
         vec3 n = v3_norm(v3(0, 0.22f, -1)), c = v3(0.00f, 1.10f, 0.70f);
         vec3 ux = v3(1, 0, 0), uy = v3_norm(v3_cross(n, ux)); if (uy.y < 0) uy = v3_scale(uy, -1);

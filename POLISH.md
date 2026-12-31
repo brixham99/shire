@@ -111,3 +111,30 @@ Findings:
 - Hedge base heights raised toward 1.2–2.2 m. Scene 8 right hedge still reads as a close tall wall, and the grass bank is still a flat green wedge.
 - Scene 2: car follows the bridge slope and both visible wheels sit on the deck.
 - Pi verification of this uncommitted tree in `~/shire-polish-test`: 4107 frames in 137.5 s (29.9 fps), 0 GL errors, 4103 flips over 8223 vblanks (0 busy retries, 0 dropped). Returned to tty1, cage untouched. Scene scale varied down to about 0.66 during the drive.
+
+### 00:24 UK — shipped `fa71854`
+- Pushed `fa71854` to origin/main.
+- Installed `~/shire` updated while tty1 was active and no shire process was running. Rebuilt with `make clean && make -j4`.
+- SHA-256: 67/67 tracked files match `fa71854`.
+- Verification drive was 137.5 s on the real display: 29.9 fps, 0 GL errors, 4103 flips / 8223 vblanks, returned to tty1, cage untouched.
+- Next: grass bank still flat, scene 8 right hedge still a close wall, nose still a little blunt from the front three-quarter, cockpit dashboard still flat.
+
+### 00:30 UK
+- Scene 8 right hedge lowered by capping hedge height at 2.15 m. The top is lumpy and the tree behind is visible above it, though the near hedge is still a large mass.
+- Grass bank now uses the soil texture tinted green, so it is no longer a flat untextured wedge.
+- Cockpit dashboard now has a walnut strip across the visible top.
+- Night, misty lake and dusk cottage scenes checked; headlights are readable and not blown out.
+
+### 00:45 UK
+- Resume recheck: tty1 active, only cage running, no shire process. Installed ~/shire matches fa71854 (67/67 SHA-256).
+- Model X nose cap: stronger forward bulge at bumper height and more recession of the upper nose, so the front is rounder and less slab-like. Side profile stays long and low.
+- Cockpit dashboard top lightened so the dash surface reads separately from the black lower dash; walnut strip thinned.
+- Grass bank switched from brown soil to the wheat texture tinted green. It now reads as a textured grassy verge rather than a flat wedge.
+- Tree leaf cards moved further out (1.18 to 1.42 of clump radius) and enlarged, giving a more ragged leafy silhouette.
+- Not yet verified on the Pi.
+
+### 00:40 UK — resumed (new run)
+- Working tree still has the uncommitted 00:30–00:45 changes (hedge cap 2.15 m, wheat-textured grass bank, walnut dash strip, rounder nose, leaf cards further out). Local main = origin/main = fa71854.
+- Pi: tty1 active, only cage running, no shire process.
+- Box can build and render The Shire headless (software GL), used for fast iteration; Pi real display used for verification before shipping.
+- Review shots (box, uncommitted tree): side profile still has a blunt, tall nose and a steep rear hatch; cockpit has large pale grey panels across the top corners; scene 8 left hedge is flat-topped and boxy; trees still read as lumpy blobs.

@@ -144,7 +144,7 @@ static void hedge_bank(const vec3 *P, int n, uint32_t seed) {
     /* grassy bank / verge swelling up to the hedge foot */
     if (n < 2) return;
     int sl = BR.layer, sm = BR.mat; vec3 sc = BR.col;
-    BR.layer = L_GRASS; BR.mat = M_OPAQUE;
+    BR.layer = L_WHEAT; BR.mat = M_OPAQUE;
     for (int side = -1; side <= 1; side += 2) {
         vec3 prev[4]; int have = 0;
         for (int i = 0; i < n; i++) {
@@ -163,7 +163,7 @@ static void hedge_bank(const vec3 *P, int n, uint32_t seed) {
                 for (int k = 0; k < 3; k++) {
                     float shade = k == 0 ? 0.95f : k == 1 ? 0.82f : 0.62f;
                     float vg = 0.82f + 0.36f * (float)vnd(gx / 1.7, gz / 1.7, 340);
-                    BR.col = v3(0.22f * shade * vg, 0.30f * shade * vg, 0.10f * shade * vg);
+                    BR.col = v3(0.32f * shade * vg, 0.62f * shade * vg, 0.22f * shade * vg);
                     vec3 nrm = v3_norm(v3(sd.x * 0.6f, 0.8f, sd.z * 0.6f));
                     vec3 A = prev[k], B = prev[k + 1], C = q[k + 1], D = q[k];
                     if (side > 0) {
@@ -195,16 +195,16 @@ static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t
         float runH = 0.84f + 0.34f * ((ihash(seed, 19, 307) & 255) / 255.f);
         float lump = (float)vnd(gx / 2.9, gz / 2.9, seed % 89 + 300);
         float bush = (float)vnd(gx / 8.5, gz / 8.5, 301);
-        float crown = fmaxf(0.0f, (float)vnd(gx / 2.6, gz / 2.6, 309) - 0.42f) * 1.15f;
+        float crown = ((float)vnd(gx / 1.7, gz / 1.7, 309) - 0.5f) * 0.55f + fmaxf(0.0f, (float)vnd(gx / 3.4, gz / 3.4, 311) - 0.55f) * 0.7f;
         float hh = H * runH * (0.78f + 0.28f * bush + crown);
-        if (hh > 2.55f) hh = 2.55f;
+        if (hh > 2.15f) hh = 2.15f;
         float ww = W * (0.84f + 0.34f * lump + crown * 0.35f);
         float end_scale = (i == 0 || i == n - 1) ? 0.88f : 1.0f;
         hh *= end_scale; ww *= end_scale;
         for (int k = 0; k < NS; k++) {
             float th = PI * ((float)k / (NS - 1) - 0.5f), sn = sinf(th), cs = cosf(th);
             float lx = (sn < 0 ? -1 : 1) * powf(fabsf(sn), 0.62f) * ww;
-            float ly = powf(fabsf(cs), 0.52f) * hh;
+            float ly = powf(fabsf(cs), 0.72f) * hh;
             float nz1 = (float)vnd(gx / 1.6 + k * 0.65, gz / 1.6 + ly * 0.9, 302) - 0.5f;
             float nz2 = (float)vnd(gx / 0.75 + k * 1.1, gz / 0.75 + ly * 1.5, 305) - 0.5f;
             float disp = (nz1 * 0.34f + nz2 * 0.16f) * (k > 0 && k < NS - 1);
