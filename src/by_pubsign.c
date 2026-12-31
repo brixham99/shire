@@ -687,7 +687,7 @@ static void traditional_pub_sign(const landmark *L,int lod,float W,float D) {
         float dep=PS.depth;
         ps_text("THE",14,12.5f,lettering);
         PS.depth=dep;
-        ps_text(PUB_NAMES[kind],145.2f,12.5f,lettering);
+        ps_text(PUB_NAMES[kind],145.2f,11.0f,lettering);
     } else {
         PS.depth+=.00065f;
     }

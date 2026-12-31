@@ -841,7 +841,7 @@ static const char S_world_fs[] =
 "    }\n"
 "    if (mat == 13) {   /* pub sign lanterns: warm light only at night */\n"
 "        alb = pow(max(alb, vec3(0.0)), vec3(1.65));\n"
-"        add = alb * vec3(1.0, 0.80, 0.55) * emis * uMisc.x * 0.80;\n"
+"        add = alb * vec3(1.0, 0.90, 0.74) * emis * uMisc.x * 0.43;\n"
 "        rough = 0.65; spec = 0.04; porous = 0.15; strength = 0.0; ao = 1.0;\n"
 "    }\n"
 "    if (mat == 2) add = vC.rgb * emis * 6.0;\n"

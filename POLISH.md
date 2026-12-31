@@ -310,3 +310,6 @@ Findings:
 - Paint and glass now share tangent-based normals, with a smooth crown between both halves. Cap smoothing reads the original normals consistently.
 - Increased Model X longitudinal sections from 80 to 112, with extra density at the nose and tail; doubled wheel-arch flare segments and spread the end taper down the front and rear flanks.
 - Lighting and specular highlights were already per pixel. Car paint uses flat colour without bump mapping or texture noise.
+
+### $(date '+%Y-%m-%d %H:%M GMT') — Pub sign night colour
+- Softened night illumination on pub signs to preserve painted colours, and fitted the bottom lettering more comfortably inside its band.
