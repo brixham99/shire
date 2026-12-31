@@ -108,20 +108,6 @@ static void build_tree(int type) {
             blob(c, r * core, ry * core, r * core, la, lo, 0.18f, seed + k);
             cc[k] = c;
         }
-        /* Map the solid crown with world-space leaf tiles. Spherical UVs stretch the atlas into smears on close crowns. */
-        for (int i = 0; i < m->n; i++) {
-            V *v = &m->v[i];
-            if (v->m[1] != M_FOLIAGE) continue;
-            float ax = fabsf(v->n[0]), ay = fabsf(v->n[1]), az = fabsf(v->n[2]);
-            float uu, vv;
-            if (ay >= ax && ay >= az) { uu = v->p[0]; vv = v->p[2]; }
-            else if (ax >= az) { uu = v->p[2]; vv = v->p[1]; }
-            else { uu = v->p[0]; vv = v->p[1]; }
-            float fu = uu / 2.2f; fu -= floorf(fu);
-            float fv = vv / 2.2f; fv -= floorf(fv);
-            v->uv[0] = (P.tile & 1) * 0.5f + 0.015f + fu * 0.47f;
-            v->uv[1] = (P.tile >> 1) * 0.5f + 0.015f + fv * 0.47f;
-        }
         /* smooth foliage normals toward outward crown shell so canopies read as soft leafy domes, not faceted polygons */
         for (int i = 0; i < m->n; i++) {
             V *v = &m->v[i]; if (v->m[1] != M_FOLIAGE) continue;
@@ -141,7 +127,7 @@ static void build_tree(int type) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r * 1.12f, ry * 1.12f, r * 1.12f, type == T_THORN ? 56 : 84, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .36f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 40 : 58, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .50f, P.leaf, seed * 31 + k);
             else canopy_cards(cc[k], r * 1.06f, ry * 1.06f, r * 1.06f, 18, P.tile, r * .62f, P.leaf, seed * 31 + k);
         }
     }
@@ -216,15 +202,15 @@ static vec3 sec_pt(const vec3 *S, int k, float t, int np) {
 /* Fore/aft curvature of the Model X fascias, shared by the body and its mounted details. */
 static float mx_front_bulge(float y) {
     /* rounded nose: fullest around the lamp line, falling back over the bonnet lip and under the bumper */
-    float upper = smoothstepf(0.58f, 0.86f, y);
+    float upper = smoothstepf(0.66f, 0.90f, y);
     float lower = 1.0f - smoothstepf(0.30f, 0.50f, y);
-    return 0.070f - 0.180f * upper - 0.080f * lower;
+    return 0.070f - 0.160f * upper - 0.080f * lower;
 }
 static float mx_rear_bulge(float y) {
     /* tail curves in toward the glass and tucks under the bumper */
-    float upper = smoothstepf(0.86f, 1.16f, y);
+    float upper = smoothstepf(0.95f, 1.25f, y);
     float lower = 1.0f - smoothstepf(0.33f, 0.55f, y);
-    return 0.120f - 0.250f * upper - 0.090f * lower;
+    return 0.065f - 0.065f * upper - 0.100f * lower;
 }
 static float mx_fascia_z(int front, float x, float y) {
     float f = fminf(1.0f, fabsf(x) / (front ? 0.79f : 0.77f));
@@ -293,7 +279,7 @@ static vec3 mx_patch(vec3 a,vec3 b,vec3 c,vec3 d,float fu,float fl) {
 }
 static float mx_window_rear(float l) {
     /* pointed rear quarter window: upper and lower edges meet at the C-pillar */
-    return l < .52f ? lerpf(.190f,.108f,l/.52f) : lerpf(.108f,.175f,(l-.52f)/.48f);
+    return l < .52f ? lerpf(.190f,.085f,l/.52f) : lerpf(.085f,.185f,(l-.52f)/.48f);
 }
 
 /* Spatial hashing makes coincident-vertex normal smoothing linear in mesh size. */
@@ -626,14 +612,14 @@ static void build_modelx(void) {
      * - Long steeply-raked panoramic windscreen (u=0.56..0.78)
      * - Short, high, chunky rounded bonnet & nose (1.06m at u=0.84 -> 0.88m at u=0.95 -> 0.64m at u=0.99) */
     static const float top[] = {
-        0.00f, 1.015f,  0.04f, 1.105f,  0.07f, 1.215f,  0.12f, 1.350f,  0.18f, 1.480f,
-        0.25f, 1.580f,  0.33f, 1.640f,  0.43f, 1.675f,  0.52f, 1.670f,  0.58f, 1.620f,
-        0.64f, 1.520f,  0.69f, 1.380f,  0.73f, 1.235f,  0.78f, 1.090f,  0.83f, 1.020f,
-        0.89f, 0.940f,  0.94f, 0.850f,  0.98f, 0.760f,  1.00f, 0.680f
+        0.00f, 1.160f,  0.04f, 1.225f,  0.07f, 1.300f,  0.12f, 1.395f,  0.18f, 1.485f,
+        0.25f, 1.570f,  0.33f, 1.640f,  0.43f, 1.680f,  0.52f, 1.670f,  0.58f, 1.620f,
+        0.64f, 1.520f,  0.69f, 1.380f,  0.73f, 1.250f,  0.78f, 1.135f,  0.83f, 1.085f,
+        0.89f, 1.035f,  0.94f, 0.980f,  0.98f, 0.900f,  1.00f, 0.795f
     };
     /* Rising SUV beltline: high chunky doors (1.06m front rising to 1.18m rear haunch!) */
     static const float belt[] = {
-        0.00f, 1.020f,  0.06f, 1.090f,  0.18f, 1.160f,  0.36f, 1.150f,  0.54f, 1.120f,
+        0.00f, 1.120f,  0.06f, 1.150f,  0.18f, 1.160f,  0.36f, 1.150f,  0.54f, 1.120f,
         0.70f, 1.095f,  0.82f, 1.070f,  0.91f, 1.025f,  0.97f, 0.965f,  1.00f, 0.895f
     };
     /* High SUV ground clearance (~0.24m rocker, 0.36m front/rear bumper aprons) */
@@ -714,25 +700,25 @@ static void build_modelx(void) {
     PANEL(1,-.29f,.29f,.575f,.575f,.068f,.068f,.010f,M_OPAQUE,0,v3(.025f,.025f,.028f),0);
     PANEL(1,-.62f,.62f,.400f,.400f,.070f,.070f,.009f,M_OPAQUE,0,v3(.022f,.022f,.025f),1);
     PANEL(1,-.40f,.40f,.318f,.318f,.028f,.028f,.010f,M_OPAQUE,0,v3(.018f,.018f,.020f),1);
-    PANEL(1,-.043f,.043f,.655f,.655f,.007f,.007f,.016f,M_CHROME,0,v3(.78f,.80f,.83f),0);
-    PANEL(1,-.010f,.010f,.632f,.632f,.035f,.035f,.016f,M_CHROME,0,v3(.78f,.80f,.83f),0);
+    PANEL(1,-.043f,.043f,.705f,.705f,.007f,.007f,.016f,M_CHROME,0,v3(.78f,.80f,.83f),0);
+    PANEL(1,-.010f,.010f,.682f,.682f,.035f,.035f,.016f,M_CHROME,0,v3(.78f,.80f,.83f),0);
     PANEL(1,-.40f,.40f,.335f,.335f,.015f,.015f,.009f,M_OPAQUE,0,v3(.03f,.03f,.03f),1);
     for(int side=-1;side<=1;side+=2) {
         /* slim swept headlamps: narrow by the nose, rising and widening toward the outer corners */
-        PANEL(1,side*.18f,side*.80f,.700f,.768f,.016f,.028f,.010f,M_OPAQUE,0,v3(.10f,.10f,.11f),1);
-        PANEL(1,side*.20f,side*.785f,.704f,.764f,.008f,.016f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
-        PANEL(1,side*.22f,side*.77f,.688f,.748f,.004f,.006f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
+        PANEL(1,side*.20f,side*.76f,.705f,.750f,.017f,.027f,.010f,M_OPAQUE,0,v3(.10f,.10f,.11f),1);
+        PANEL(1,side*.225f,side*.745f,.707f,.748f,.008f,.015f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
+        PANEL(1,side*.24f,side*.73f,.693f,.734f,.005f,.007f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
         PANEL(1,side*.44f,side*.68f,.465f,.495f,.022f,.025f,.009f,M_OPAQUE,0,v3(.025f,.025f,.028f),1);
 
         /* Original Model X: separate swept tail lamps at the rear quarters. */
-        PANEL(0,side*.30f,side*.78f,.885f,.965f,.026f,.052f,.010f,M_OPAQUE,0,v3(.05f,.010f,.010f),1);
-        PANEL(0,side*.325f,side*.765f,.888f,.962f,.016f,.036f,.018f,M_LAMP,LAMP_TAIL,v3(.90f,.035f,.018f),1);
-        PANEL(0,side*.52f,side*.67f,.918f,.930f,.006f,.009f,.024f,M_LAMP,LAMP_REV,v3(.65f,.65f,.62f),1);
+        PANEL(0,side*.34f,side*.78f,.965f,1.035f,.026f,.052f,.010f,M_OPAQUE,0,v3(.05f,.010f,.010f),1);
+        PANEL(0,side*.365f,side*.765f,.968f,1.032f,.016f,.036f,.018f,M_LAMP,LAMP_TAIL,v3(.90f,.035f,.018f),1);
+        PANEL(0,side*.52f,side*.67f,.995f,1.007f,.006f,.009f,.024f,M_LAMP,LAMP_REV,v3(.65f,.65f,.62f),1);
         PANEL(0,side*.43f,side*.64f,.455f,.455f,.012f,.012f,.012f,M_LAMP,LAMP_TAIL,v3(.55f,.025f,.015f),1);
     }
     PANEL(0,-.30f,.30f,.82f,.82f,.078f,.078f,.009f,M_OPAQUE,0,v3(.08f,.018f,.018f),0);
-    PANEL(0,-.045f,.045f,1.045f,1.045f,.007f,.007f,.012f,M_CHROME,0,v3(.75f,.76f,.78f),0);
-    PANEL(0,-.010f,.010f,1.010f,1.010f,.035f,.035f,.012f,M_CHROME,0,v3(.75f,.76f,.78f),0);
+    PANEL(0,-.045f,.045f,1.105f,1.105f,.007f,.007f,.012f,M_CHROME,0,v3(.75f,.76f,.78f),0);
+    PANEL(0,-.010f,.010f,1.070f,1.070f,.035f,.035f,.012f,M_CHROME,0,v3(.75f,.76f,.78f),0);
     PANEL(0,-.60f,.60f,.37f,.37f,.040f,.040f,.010f,M_OPAQUE,0,v3(.03f,.03f,.032f),1);
     #undef PANEL
     BR.m=body; br_reset();
@@ -928,13 +914,13 @@ static void build_modelx(void) {
         for (int i = 0; i < N; i++) {
             float t0 = -1.f + 2.f * i / N, t1 = -1.f + 2.f * (i + 1) / N;
             float x0 = t0 * 0.62f, x1 = t1 * 0.62f;
-            float y0 = 1.028f + 0.012f * (1.f - t0 * t0), y1 = 1.028f + 0.012f * (1.f - t1 * t1);
-            vec3 a = v3(x0, y0, -2.30f), b = v3(x1, y1, -2.30f);
-            vec3 c = v3(x1, y1 - 0.012f, -2.50f), d = v3(x0, y0 - 0.012f, -2.50f);
+            float y0 = 1.165f + 0.018f * (1.f - t0 * t0), y1 = 1.165f + 0.018f * (1.f - t1 * t1);
+            vec3 a = v3(x0, y0 + 0.025f, -2.33f), b = v3(x1, y1 + 0.025f, -2.33f);
+            vec3 c = v3(x1, y1 - 0.012f, -2.55f + .07f*t1*t1), d = v3(x0, y0 - 0.012f, -2.55f + .07f*t0*t0);
             vec3 n = v3(0, 1, 0.15f);
             tri_n(a, d, c, n, n, n, 0,0,0,1,1,1);
             tri_n(a, c, b, n, n, n, 0,0,1,1,1,0);
-            vec3 e = v3(x0, y0 - 0.045f, -2.49f), f = v3(x1, y1 - 0.045f, -2.49f);
+            vec3 e = v3(x0, y0 - 0.045f, -2.54f + .07f*t0*t0), f = v3(x1, y1 - 0.045f, -2.54f + .07f*t1*t1);
             vec3 nb = v3(0, 0, -1);
             tri_n(d, e, f, nb, nb, nb, 0,0,0,1,1,1);
             tri_n(d, f, c, nb, nb, nb, 0,0,1,1,1,0);

@@ -12,11 +12,14 @@ void main() {
     float dist = length(uCam.xyz - vP);
     vec2 uv = vUV;
 #ifdef TREE
-    if (mat == 1) {   /* solid crowns: fragment-space leaf tiles, so close canopies are not stretched or smeared across atlas seams */
-        vec3 an = abs(N);
-        vec2 wp = an.y >= an.x && an.y >= an.z ? vP.xz : (an.x >= an.z ? vP.zy : vP.xy);
-        uv = vec2(0.02, 0.52) + fract(wp / 2.2) * 0.46;
+#ifndef CARDS
+    if (mat == 1) {   /* dense, seamlessly tiled leaves fill the solid crown */
+        vec3 an = abs(normalize(cross(dFdx(vP), dFdy(vP))));
+        vec3 wp = vP + vec3(uOrg.x, 0.0, uOrg.y);
+        uv = (an.y >= an.x && an.y >= an.z ? wp.xz : (an.x >= an.z ? wp.zy : wp.xy)) / 3.2;
+        layer = 6;
     }
+#endif
 #endif
     vec4 a = texture(tAlb, vec3(uv, float(layer)));
     vec4 d = texture(tDet, vec3(uv, float(layer)));
@@ -26,7 +29,7 @@ void main() {
         if (a.a < 0.5) discard;
 #endif
         vec3 alb = a.rgb * vC.rgb * 1.3;
-        if (mat == 1) { float cov = smoothstep(0.2, 0.7, a.a); alb = mix(vC.rgb * 0.5, a.rgb * vC.rgb * 1.9, cov); }
+        if (mat == 1) { alb = a.rgb * vC.rgb * 2.7 + vC.rgb * 0.10; }
         if (mat == 1 || mat == 8) {   /* dappled light through the canopy */
             float dpl = texture(tNoise, (vP.xz + uOrg.xy) / 2.3 + vP.y * 0.21).r;
             alb *= mix(0.62, 1.28, smoothstep(0.28, 0.74, dpl));
