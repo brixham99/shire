@@ -199,3 +199,9 @@ Findings:
 - Cockpit: one continuous curved dashboard with a walnut band, slimmer roof header and broader steering-wheel spokes.
 - Not yet verified on the Pi.
 - Iteration 18 verified on Pi real display (81fd193): 3742 frames in 125.0 s (29.9 fps), 0 GL errors, 3738 flips over 7487 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 19 checkpoint
+- Model X: lower, longer bonnet slope and a lower, more rounded tail, so the side profile is closer to the reference. Headlamps moved down onto the nose after the lower bonnet left them lying on the bonnet lip. Tail lamps moved down onto the tailgate after the lower tail made them stick out as red wings. Removed a dark oval that had ended up on the bonnet, and moved the nose badge down. Darker turbine wheels. Small body-coloured lip at the rear roof edge.
+- Trees: fuller nearby crown cores, more and slightly smaller leaf sprays. Distant crowns a little darker and more irregular.
+- Cockpit: lowered the door-card slabs that cut through the walnut band on the lower right.
+- Iteration 19 verified on Pi real display (3189e07): 3743 frames in 125.0 s (29.9 fps), 0 GL errors, 3739 flips over 7489 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
