@@ -285,8 +285,14 @@ static vec3 mx_patch(vec3 a,vec3 b,vec3 c,vec3 d,float fu,float fl) {
     return v3_add(v3_scale(lo,1-fu),v3_scale(hi,fu));
 }
 static float mx_window_rear(float l) {
-    /* pointed rear quarter window: upper and lower edges meet at the C-pillar */
-    return l < .52f ? lerpf(.190f,.085f,l/.52f) : lerpf(.085f,.185f,(l-.52f)/.48f);
+    /* rear quarter window: a gently raked, slightly curved trailing edge with rounded corners,
+     * rising from the belt line to the roof rail instead of meeting in a mid-height point */
+    float u = .205f - .075f * l - .018f * sinf(l * PI);
+    float corner = 1.0f - smoothstepf(.80f, 1.0f, l);
+    u += .030f * (1.0f - corner);
+    float low = smoothstepf(.16f, 0.0f, l);
+    u += .022f * low * low;
+    return u;
 }
 
 /* Spatial hashing makes coincident-vertex normal smoothing linear in mesh size. */
@@ -342,7 +348,7 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
         float endr = fminf(u, 1 - u), pinch = 1.0f - (cp->pano_roof ? 0.08f : 0.12f) * (1.0f - smoothstepf(0.0f, cp->pano_roof ? 0.20f : 0.14f, endr));
         float lo = fminf(yb + 0.24f, ys - 0.10f); if (lo < yb + 0.04f) lo = yb + 0.04f;
         S[i][0] = v3(w * 0.84f, yb, z);
-        S[i][1] = v3(w * 0.95f, yb + 0.07f, z);
+        S[i][1] = v3(w * 0.95f, fminf(yb + 0.07f, lerpf(yb, lo, 0.55f)), z);   /* over the arch tops the sill rises past the next ring, which folded the black cladding into dark slivers */
         S[i][2] = v3(w * 0.995f, lo, z);
         S[i][3] = v3(w * 1.015f, lerpf(lo, ys, 0.52f), z);
         S[i][4] = v3(w * 0.995f * pinch, ys - 0.06f, z);
@@ -702,8 +708,8 @@ static void build_modelx(void) {
      * - Long steeply-raked panoramic windscreen (u=0.56..0.78)
      * - Short, high, chunky rounded bonnet & nose (1.06m at u=0.84 -> 0.88m at u=0.95 -> 0.64m at u=0.99) */
     static const float top[] = {
-        0.00f, 1.150f,  0.035f, 1.250f,  0.07f, 1.390f,  0.11f, 1.540f,  0.16f, 1.670f,
-        0.22f, 1.760f,  0.29f, 1.805f,  0.37f, 1.800f,  0.46f, 1.760f,  0.54f, 1.690f,
+        0.00f, 1.070f,  0.035f, 1.150f,  0.07f, 1.270f,  0.11f, 1.420f,  0.16f, 1.570f,
+        0.22f, 1.700f,  0.29f, 1.790f,  0.37f, 1.800f,  0.46f, 1.760f,  0.54f, 1.690f,
         0.61f, 1.580f,  0.67f, 1.450f,  0.73f, 1.320f,  0.79f, 1.200f,  0.85f, 1.115f,
         0.91f, 1.045f,  0.96f, 0.970f,  0.985f, 0.890f,  1.00f, 0.800f
     };
@@ -732,8 +738,8 @@ static void build_modelx(void) {
     /* wheel-well housings: dark inner arches behind each 22" wheel */
     BR.m = &vm->body; BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.02f, 0.02f, 0.022f);
     for (int ax = 0; ax < 2; ax++) {
-        float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r, R0 = cp.arch_r - 0.005f;
-        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 0.96f;
+        float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r, R0 = cp.arch_r - 0.028f;   /* inside the lip: the old radius poked through as dark dashes */
+        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 0.90f;
         for (int k = 0; k < 16; k++) {
             float a0 = PI * k / 16, a1 = PI * (k + 1) / 16;
             vec3 p0 = v3(-xw, yc + sinf(a0) * R0, zc + cosf(a0) * R0), p1 = v3(xw, yc + sinf(a0) * R0, zc + cosf(a0) * R0);
@@ -747,8 +753,8 @@ static void build_modelx(void) {
     BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.018f, 0.018f, 0.020f);
     for (int ax = 0; ax < 2; ax++) for (int s = -1; s <= 1; s += 2) {
         float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r;
-        float R = cp.arch_r + 0.030f;
-        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 0.90f;
+        float R = cp.arch_r - 0.006f;   /* kept inside the arch opening so the disc cannot poke through the lip */
+        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 0.86f;
         vec3 c = v3(s * xw, yc, zc);
         vec3 n = v3((float)s, 0, 0);
         for (int k = 0; k < 28; k++) {

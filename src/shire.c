@@ -222,6 +222,7 @@ int main(int argc, char **argv) {
     if (getenv("SH_WX")) { set_weather(atoi(getenv("SH_WX")), 1); G.wx_set = 1; }
     if (getenv("SH_AUTO")) G.autopilot = atoi(getenv("SH_AUTO"));
     if (getenv("SH_CAM")) G.cam_mode = atoi(getenv("SH_CAM"));
+    if (getenv("SH_LOOKX")) { G.sc_lx = atof(getenv("SH_LOOKX")); G.sc_lz = atof(getenv("SH_LOOKZ")); G.sc_look = 1; }
     if (getenv("SH_SCY")) { G.sc_yaw = (float)atof(getenv("SH_SCY")); G.sc_dist = (float)atof(getenv("SH_SCD")); G.sc_h = (float)atof(getenv("SH_SCH")); }
     if (getenv("SH_TLOD")) g_tlod = atoi(getenv("SH_TLOD")); if (getenv("SH_TMAX")) g_tmax = atof(getenv("SH_TMAX"));
     preload();

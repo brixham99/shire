@@ -261,3 +261,18 @@ Findings:
 ### Iteration 29 checkpoint
 - Model X: door shut lines are slightly wider and sit a little further off the flank, so they read as continuous panel gaps instead of broken dashes.
 - Iteration 29 verified on Pi real display (62080fc): 3732 frames in 125.0 s (29.9 fps), 0 GL errors, 3728 flips over 7485 vblanks (0 busy retries, 0 dropped). Ready in 1.07 s. Audio sound-server stall at exit repeated. Returned to tty1; cage untouched.
+
+### Final comparison stage
+- At 04:48, ~/shire remained on ee0bd3d (iteration 28). Iteration 29 (8b133c6) is pushed and was verified in the test copy, but its installation into ~/shire was blocked by Auto-review and the approval expired. Left the verified installed build in place.
+- No further game changes before the final comparisons.
+- Checking final comparison composition; the baseline side view is partly obscured by a hedge, and the side reference photo needs an uncropped version.
+- Used a matching, slightly higher side camera in both builds so the whole baseline car is visible. Restored the full side reference photo and corrected contact-sheet aspect ratios.
+- Final comparisons and contact sheet completed in shots/polish/final/: eight before/after views against 14c0dac (including night) and Model X side, front and rear reference comparisons. The after images show the latest pushed build, 8b133c6. Bridge and some other scenes use each version's default camera, so their framing differs.
+- At 04:54 GMT, read-only verification found all 67 tracked files in ~/shire matching ee0bd3d; the installed binary dates from 04:30. No shire process was running. Zen Station launcher (cage, pid 38155, tty1) remained untouched.
+- Latest Pi tests: iteration 28, 3731 frames in 125.0 s (29.8 fps), 0 GL errors; iteration 29 test copy, 3732 frames in 125.0 s (29.9 fps), 0 GL errors.
+- This final log is kept uncommitted so local HEAD and origin/main remain at 8b133c6.
+
+### Round 2 (07:53, 31 Dec)
+- 07:55: new round started. AVON answers, but the Pi at 192.168.1.90 does not respond (ping: no route to host; ssh closed). Development continues on the box. Iteration 29 (8b133c6) is still to be installed in ~/shire.
+- 08:32: AVON answers again, but the Pi at 192.168.1.90 still does not (ping 100% loss, ssh banner timeout). Iteration 29 is still not installed in ~/shire.
+- 08:45: saved the uncommitted round-2 work as a local WIP commit. Model X: rear quarter window no longer meets in a mid-height point; tail roof lowered (rear edge 1.150 to 1.070, peak slightly lower); black sill cladding no longer folds over the arch tops, which caused the isolated dark speckles; wheel-well housing and arch backing pulled inside the arch lip so they no longer poke through as dark dashes. Churches (square tower, or a spire in about one village in three) and pubs (village centre and occasional roadside) are placed deterministically and drawn with flat vertex colours because textured layers rendered black on these buildings. Red kites are drawn after the trees; they were invisible earlier because they sat behind foreground trees or above the top of the chase view. Current placement is offset to the left of the car heading so one shows over the field in scene 1. Debug camera SH_EYEX/Y/Z and SH_ATX/Y/Z added for landmark shots. Not Pi-verified.

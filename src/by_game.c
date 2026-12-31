@@ -570,6 +570,11 @@ static void camera_update(mgs_input *in, float dt) {
         float cy = G.py + hgt + sinf(p) * dist * 0.5f;
         float gy = road_h_at(cx, cz, G.py) + 0.6f; if (cy < gy) cy = gy;
         cam = rel(cx, cy, cz); look = rel(G.px + sinf(cyw) * 3.0f, G.py + 1.1f, G.pz + cosf(cyw) * 3.0f);
+        if (getenv("SH_EYEX")) {
+            cam = rel(atof(getenv("SH_EYEX")), atof(getenv("SH_EYEY")), atof(getenv("SH_EYEZ")));
+            look = rel(atof(getenv("SH_ATX")), atof(getenv("SH_ATY")), atof(getenv("SH_ATZ")));
+            G.cam = cam; G.look = look; G.cam_init = 1;
+        }
         fov = 56 + fminf(fabsf(G.speed) * 0.35f, 6);
         break; }
     case CAM_COCKPIT: case CAM_BONNET: {

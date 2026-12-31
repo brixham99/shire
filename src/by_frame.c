@@ -196,6 +196,100 @@ static mat4 m4_inverse(mat4 a);
 static void build_hud(void);
 static float g_fade = 1;
 #define INVC() do { GLenum a0 = GL_COLOR_ATTACHMENT0; glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &a0); } while (0)
+
+/* ---------------------------------------------------------------- red kites */
+static GLuint kiteVAO, kiteVBO; static int kiteN;
+static void kv(mesh *m, vec3 p, vec3 n, vec3 c) {
+    V o; memset(&o, 0, sizeof o);
+    o.p[0]=p.x; o.p[1]=p.y; o.p[2]=p.z; o.n[0]=n.x; o.n[1]=n.y; o.n[2]=n.z;
+    o.c[0]=(uint8_t)(clampf(c.x,0,1)*255); o.c[1]=(uint8_t)(clampf(c.y,0,1)*255); o.c[2]=(uint8_t)(clampf(c.z,0,1)*255); o.c[3]=255;
+    mpush(m, &o);
+}
+static void ktri(mesh *m, vec3 a, vec3 b, vec3 c, vec3 col) {
+    vec3 n = v3_norm(v3_cross(v3_sub(b, a), v3_sub(c, a)));
+    kv(m, a, n, col); kv(m, b, n, col); kv(m, c, n, col);
+    kv(m, a, n, col); kv(m, c, n, col); kv(m, b, n, col);
+}
+static void kite_build(mesh *m, float t, float phase) {
+    vec3 body = v3(0.62f, 0.28f, 0.12f), wing = v3(0.55f, 0.24f, 0.11f), dark = v3(0.18f, 0.08f, 0.05f);
+    vec3 pale = v3(0.88f, 0.80f, 0.66f), tailc = v3(0.72f, 0.34f, 0.15f);
+    float flap = sinf(t * 1.3f + phase) * 0.06f;
+    float twist = sinf(t * 0.55f + phase * 1.7f);
+    twist = twist > 0.62f ? (twist - 0.62f) / 0.38f : 0;
+    ktri(m, v3(0, 0.06f, 0.62f), v3(-0.13f, 0, -0.38f), v3(0.13f, 0, -0.38f), body);
+    ktri(m, v3(0, -0.05f, 0.62f), v3(0.11f, 0, -0.32f), v3(-0.11f, 0, -0.32f), body);
+    for (int s = -1; s <= 1; s += 2) {
+        float sx = (float)s;
+        vec3 rootF = v3(sx * 0.10f, 0.02f, 0.30f), rootB = v3(sx * 0.10f, 0.0f, -0.24f);
+        vec3 midF = v3(sx * 1.25f, 0.12f + flap, 0.00f), midB = v3(sx * 1.12f, 0.07f + flap, -0.46f);
+        vec3 tipF = v3(sx * 2.35f, 0.26f + flap * 1.6f, -0.34f), tipB = v3(sx * 2.10f, 0.18f + flap * 1.6f, -0.82f);
+        ktri(m, rootF, midF, midB, wing); ktri(m, rootF, midB, rootB, wing);
+        ktri(m, midF, tipF, tipB, wing); ktri(m, midF, tipB, midB, wing);
+        vec3 p0 = v3_lerp(midF, tipF, 0.42f), p1 = v3_lerp(midB, tipB, 0.40f);
+        vec3 p2 = v3_lerp(midF, tipF, 0.76f), p3 = v3_lerp(midB, tipB, 0.72f);
+        p0.y += 0.012f; p1.y += 0.012f; p2.y += 0.012f; p3.y += 0.012f;
+        ktri(m, p0, p2, p3, pale); ktri(m, p0, p3, p1, pale);
+        vec3 d0 = v3_lerp(midF, tipF, 0.84f), d1 = v3_lerp(midB, tipB, 0.82f);
+        ktri(m, d0, tipF, tipB, dark); ktri(m, d0, tipB, d1, dark);
+    }
+    float tw = twist * 0.7f;
+    vec3 base = v3(0, 0, -0.34f);
+    vec3 ltip = v3(-0.48f, tw * 0.35f, -1.70f);
+    vec3 rtip = v3( 0.48f, -tw * 0.35f, -1.70f);
+    vec3 notch = v3(0, 0, -1.12f);
+    ktri(m, base, ltip, notch, tailc);
+    ktri(m, base, notch, rtip, tailc);
+}
+static void draw_kites(void) {
+    if (getenv("SH_NOKITE")) return;
+    float period = 78.0f;
+    float ph = fmodf(G.t + 18.0f, period);
+    int force = getenv("SH_KITE") != 0;
+    if (!force && ph > 34.0f) return;
+    int two = ((int)floorf((G.t + 18.0f) / period) % 3) == 1;
+    if (force && getenv("SH_KITE2")) two = 1;
+    static mesh km;
+    km.n = 0;
+    if (!kiteVAO) { glGenVertexArrays(1, &kiteVAO); glGenBuffers(1, &kiteVBO); }
+    int nk = two ? 2 : 1;
+    for (int k = 0; k < nk; k++) {
+        float ang = G.t * 0.16f + k * 2.4f;
+        float rad = 26.0f + k * 9.0f;
+        double cx = G.px + sinf(G.yaw) * 70.0f + cosf(ang) * rad + cosf(G.yaw) * 48.0f;
+        double cz = G.pz + cosf(G.yaw) * 70.0f + sinf(ang) * rad - sinf(G.yaw) * 48.0f;
+        float cy = G.py + 20.0f + k * 3.0f;
+        float heading = ang + PI * 0.5f;
+        mesh tmp; memset(&tmp, 0, sizeof tmp);
+        kite_build(&tmp, G.t, k * 1.3f);
+        for (int i = 0; i < tmp.n; i++) { tmp.v[i].p[0] *= 3.2f; tmp.v[i].p[1] *= 3.2f; tmp.v[i].p[2] *= 3.2f; }
+        float c = cosf(heading), sn = sinf(heading);
+        vec3 org = rel(cx, cy, cz);
+        for (int i = 0; i < tmp.n; i++) {
+            V v = tmp.v[i];
+            float x = v.p[0], z = v.p[2];
+            v.p[0] = org.x + x * c + z * sn;
+            v.p[2] = org.z - x * sn + z * c;
+            v.p[1] = org.y + v.p[1];
+            float nx = v.n[0], nz = v.n[2];
+            v.n[0] = nx * c + nz * sn;
+            v.n[2] = -nx * sn + nz * c;
+            mpush(&km, &v);
+        }
+        free(tmp.v);
+    }
+    kiteN = km.n;
+    if (!kiteN) return;
+    glUseProgram(R.P[P_WORLD]);
+    glUniform4f(R.U[P_WORLD].paint, 0, 0, 0, 0);
+    set_model(P_WORLD, m4_identity());
+    glDisable(GL_CULL_FACE);
+    glBindVertexArray(kiteVAO); glBindBuffer(GL_ARRAY_BUFFER, kiteVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(V) * kiteN, km.v, GL_STREAM_DRAW);
+    vattr_world();
+    glDrawArrays(GL_TRIANGLES, 0, kiteN); R.draws++; R.tris += kiteN / 3;
+    glEnable(GL_CULL_FACE);
+}
+
 static void render_frame(float aspect) {
     R.tris = R.draws = 0;
     light_for_hour();
@@ -311,6 +405,7 @@ static void render_frame(float aspect) {
     /* trees */
     glDisable(GL_CULL_FACE);
     if (!(g_skip & 2)) { gather_trees(cam, 0, R.fr, g_tmax); draw_trees(P_TREE, P_TREECARD); }
+    draw_kites();
     mgs_gl_mark(3);
     /* leaf cards on hedges */
     glUseProgram(R.P[P_CARD]);

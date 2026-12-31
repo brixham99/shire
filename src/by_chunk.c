@@ -773,6 +773,311 @@ static int blocked(const hood *H, const house *hs, int nh, double x, double z, i
     return 0;
 }
 
+
+/* ---------------------------------------------------------------- parish churches and country pubs */
+typedef struct { double x, z; float y, yaw; uint32_t h; int kind; } landmark;   /* kind 0 square-tower church, 1 spire church, 2 village pub, 3 roadside pub */
+
+static int lm_clear(const hood *H, const house *hs, int nh, double x, double z, float rad, const redge *own) {
+    rhit rr;
+    if (road_near(H, x, z, 40, &rr) && rr.d < rr.hw + rad * 0.55f && rr.e != own) return 0;
+    if (road_near(H, x, z, 40, &rr) && rr.d < rr.hw + 4.0f) return 0;
+    for (int o = 0; o < nh; o++) { double dx = hs[o].x - x, dz = hs[o].z - z; float r = rad * 0.62f + fmaxf(hs[o].w, hs[o].d) * 0.45f; if (dx * dx + dz * dz < r * r) return 0; }
+    for (int l = 0; l < H->nlake; l++) if (lake_rn(H, l, x, z) < 1.6f) return 0;
+    if (stream_near(H, x, z, 16, 0, 0) < 14) return 0;
+    return 1;
+}
+static redge *lm_edge(const hood *H, int ei, int ej, int ed) {
+    for (int q = 0; q < H->nroad; q++) if (H->road[q]->i == ei && H->road[q]->j == ej && H->road[q]->dir == ed) return H->road[q];
+    return 0;
+}
+static int lm_try(const hood *H, const house *hs, int nh, redge *e, int ae, float d, int side, float setback, float rad, landmark *o, uint32_t h, int kind) {
+    float s = ae ? e->len - d : d;
+    if (s < 12 || s > e->len - 12) return 0;
+    float x, z, y, tx, tz; edge_at(e, s, &x, &z, &y, &tx, &tz);
+    double hx = e->ox + x - tz * side * setback, hz = e->oz + z + tx * side * setback;
+    if (!lm_clear(H, hs, nh, hx, hz, rad, e)) return 0;
+    o->x = hx; o->z = hz; o->y = ground_h(H, hx, hz, 0); o->h = h; o->kind = kind;
+    o->yaw = atan2f(tz * side, -tx * side);
+    return 1;
+}
+static int village_landmarks(const hood *H, const house *hs, int nh, const rnode *n, int ni, int nj, landmark *out) {
+    int cnt = 0;
+    int ei[4], ej[4], ed[4], ae[4]; int ne = node_roads(ni, nj, ei, ej, ed, ae);
+    if (ne < 1) return 0;
+    uint32_t vh = ihash(ni, nj, 900);
+    /* church: set back from a road leaving the village, with its churchyard */
+    for (int t = 0; t < ne * 2 && cnt == 0; t++) {
+        int k = (int)((vh >> 3) + t / 2) % ne, side = ((vh >> 7) & 1) ? (t & 1 ? -1 : 1) : (t & 1 ? 1 : -1);
+        redge *e = lm_edge(H, ei[k], ej[k], ed[k]); if (!e) continue;
+        float d = junction_r(ni, nj) + 26 + ((vh >> 9) & 15);
+        landmark o;
+        if (lm_try(H, hs, nh, e, ae[k], d, side, e->hw + 17.0f, 20.0f, &o, vh, (vh >> 15) % 3 == 0 ? 1 : 0)) out[cnt++] = o;
+    }
+    /* pub: close to the village centre, on the other side if possible */
+    int before = cnt;
+    for (int t = 0; t < ne * 2 && cnt == before; t++) {
+        int k = (int)((vh >> 11) + t / 2) % ne, side = ((vh >> 7) & 1) ? (t & 1 ? 1 : -1) : (t & 1 ? -1 : 1);
+        redge *e = lm_edge(H, ei[k], ej[k], ed[k]); if (!e) continue;
+        float d = junction_r(ni, nj) + 12 + ((vh >> 17) & 7);
+        landmark o;
+        if (lm_try(H, hs, nh, e, ae[k], d, side, e->hw + 12.5f, 15.0f, &o, vh ^ 0x51f3u, 2)) {
+            int clash = 0;
+            for (int q = 0; q < cnt; q++) { double dx = out[q].x - o.x, dz = out[q].z - o.z; if (dx * dx + dz * dz < 34 * 34) clash = 1; }
+            if (!clash) out[cnt++] = o;
+        }
+    }
+    return cnt;
+}
+static int road_pub(const hood *H, const house *hs, int nh, const redge *ce, landmark *o) {
+    uint32_t h = ihash(ce->i * 2 + ce->dir, ce->j, 910);
+    if ((h & 7) != 0 || ce->len < 220 || ce->nbr) return 0;          /* about one road in eight */
+    if (near_village(H, ce->ox + ce->px[ce->np / 2], ce->oz + ce->pz[ce->np / 2], 170)) return 0;
+    int side = (h >> 4) & 1 ? 1 : -1;
+    float d = ce->len * (0.35f + 0.3f * ((h >> 6) & 255) / 255.f);
+    return lm_try(H, hs, nh, (redge *)ce, 0, d, side, ce->hw + 13.0f, 15.0f, o, h, 3);
+}
+
+static void lm_quad(vec3 a, vec3 b, vec3 c, vec3 d) { quad_uv(a, b, c, d, 0, 0, 1, 1); }
+/* vertical wall quad facing outward: corners bottom-left, bottom-right, top-right, top-left as seen from outside */
+static void wall_quad(float x0, float y0, float x1, float y1, float z, int face) {
+    if (face > 0) lm_quad(v3(x0, y0, z), v3(x1, y0, z), v3(x1, y1, z), v3(x0, y1, z));
+    else lm_quad(v3(x1, y0, z), v3(x0, y0, z), v3(x0, y1, z), v3(x1, y1, z));
+}
+static void lancet(float x, float yb, float z, int face, float w, float h, float emis) {
+    float zf = z + face * 0.03f, top = yb + h, spring = top - w * 1.1f;
+    BR.mat = M_OPAQUE; BR.layer = L_STONE; BR.col = v3(0.80f, 0.78f, 0.70f);
+    wall_quad(x - w - 0.12f, yb - 0.08f, x + w + 0.12f, spring, zf, face);
+    BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.05f, 0.06f, 0.08f); BR.emis = emis;
+    wall_quad(x - w, yb, x + w, spring, zf + face * 0.012f, face);
+    vec3 n = v3(0, 0, (float)face);
+    vec3 a = v3(x - w, spring, zf + face * 0.012f), b = v3(x + w, spring, zf + face * 0.012f), c = v3(x, top, zf + face * 0.012f);
+    if (face > 0) tri_n(a, b, c, n, n, n, 0, 0, 1, 0, .5f, 1); else tri_n(b, a, c, n, n, n, 0, 0, 1, 0, .5f, 1);
+    BR.emis = 0; BR.mat = M_OPAQUE;
+}
+static void gable_roof(float x0, float x1, float ze, float ridge, float eaves, int layer, vec3 col) {
+    BR.layer = layer; BR.col = col; BR.mat = M_OPAQUE;
+    for (int s = -1; s <= 1; s += 2) {
+        vec3 e0 = v3(x0, eaves, s * ze), e1 = v3(x1, eaves, s * ze), r1 = v3(x1, ridge, 0), r0 = v3(x0, ridge, 0);
+        if (s > 0) lm_quad(e0, e1, r1, r0); else lm_quad(e1, e0, r0, r1);
+        vec3 d = v3(0, -0.12f, 0);
+        if (s > 0) lm_quad(v3_add(e0, d), v3_add(e1, d), e1, e0); else lm_quad(v3_add(e1, d), v3_add(e0, d), e0, e1);
+    }
+}
+static void gable_end(float x, float zb, float eaves, float ridge, int face, int layer, vec3 col) {
+    BR.layer = layer; BR.col = col;
+    vec3 n = v3((float)face, 0, 0);
+    vec3 a = v3(x, eaves, -zb), b = v3(x, eaves, zb), c = v3(x, ridge, 0);
+    if (face > 0) tri_n(a, c, b, n, n, n, 0, 0, 0, 0, 0, 0); else tri_n(a, b, c, n, n, n, 0, 0, 0, 0, 0, 0);
+}
+
+/* 5x7 capitals for pub signs */
+static const char *glyph5(char ch) {
+    switch (ch) {
+    case 'A': return "01110""10001""10001""11111""10001""10001""10001";
+    case 'B': return "11110""10001""10001""11110""10001""10001""11110";
+    case 'C': return "01110""10001""10000""10000""10000""10001""01110";
+    case 'D': return "11110""10001""10001""10001""10001""10001""11110";
+    case 'E': return "11111""10000""10000""11110""10000""10000""11111";
+    case 'F': return "11111""10000""10000""11110""10000""10000""10000";
+    case 'G': return "01110""10001""10000""10111""10001""10001""01111";
+    case 'H': return "10001""10001""10001""11111""10001""10001""10001";
+    case 'I': return "01110""00100""00100""00100""00100""00100""01110";
+    case 'K': return "10001""10010""10100""11000""10100""10010""10001";
+    case 'L': return "10000""10000""10000""10000""10000""10000""11111";
+    case 'M': return "10001""11011""10101""10101""10001""10001""10001";
+    case 'N': return "10001""11001""10101""10011""10001""10001""10001";
+    case 'O': return "01110""10001""10001""10001""10001""10001""01110";
+    case 'P': return "11110""10001""10001""11110""10000""10000""10000";
+    case 'R': return "11110""10001""10001""11110""10100""10010""10001";
+    case 'S': return "01111""10000""10000""01110""00001""00001""11110";
+    case 'T': return "11111""00100""00100""00100""00100""00100""00100";
+    case 'U': return "10001""10001""10001""10001""10001""10001""01110";
+    case 'W': return "10001""10001""10001""10101""10101""11011""10001";
+    case 'Y': return "10001""10001""01010""00100""00100""00100""00100";
+    default: return 0;
+    }
+}
+static void sign_text(const char *txt, float cx, float cy, float z, int face, float px, vec3 col) {
+    int n = (int)strlen(txt); float w = n * 6 * px;
+    float x = cx - w * 0.5f;
+    BR.layer = 0; BR.mat = M_OPAQUE; BR.col = col;
+    for (int i = 0; i < n; i++) {
+        const char *g = glyph5(txt[i]);
+        if (g) for (int r = 0; r < 7; r++) for (int c = 0; c < 5; c++) if (g[r * 5 + c] == '1') {
+            float gx = x + (i * 6 + c) * px, gy = cy + (3 - r) * px;
+            float xa = face > 0 ? gx : gx + px, xb = face > 0 ? gx + px : gx;
+            wall_quad(fminf(xa, xb), gy - px, fmaxf(xa, xb), gy, z, face);
+        }
+    }
+}
+
+static void church(const landmark *L, int lod) {
+    uint32_t q = L->h;
+    br_place((float)(L->x - CX0), L->y, (float)(L->z - CZ0), L->yaw, 1);
+    BR.uvs = 2.2f; BR.mat = M_OPAQUE;
+    vec3 stone = v3(0.86f, 0.82f, 0.72f), slate = v3(0.55f, 0.56f, 0.60f);
+    /* churchyard: low stone wall with a gap for the lychgate, facing the road (+z) */
+    float X0 = -13, X1 = 13, Z0 = -12, Z1 = 13;
+    BR.layer = 0; BR.col = v3(0.62f, 0.60f, 0.54f);
+    box(v3(X0, -0.6f, Z0), v3(X1, 0.85f, Z0 + 0.38f));
+    box(v3(X0, -0.6f, Z0), v3(X0 + 0.38f, 0.85f, Z1));
+    box(v3(X1 - 0.38f, -0.6f, Z0), v3(X1, 0.85f, Z1));
+    box(v3(X0, -0.6f, Z1 - 0.38f), v3(-1.5f, 0.85f, Z1));
+    box(v3(1.5f, -0.6f, Z1 - 0.38f), v3(X1, 0.85f, Z1));
+    BR.col = v3(0.70f, 0.68f, 0.62f);
+    box(v3(X0 - 0.05f, 0.85f, Z0 - 0.05f), v3(X1 + 0.05f, 0.95f, Z0 + 0.43f));
+    /* lychgate */
+    BR.layer = 0; BR.col = stone;
+    box(v3(-1.55f, -0.4f, Z1 - 0.7f), v3(-1.15f, 2.2f, Z1 + 0.5f));
+    box(v3(1.15f, -0.4f, Z1 - 0.7f), v3(1.55f, 2.2f, Z1 + 0.5f));
+    BR.layer = 0; BR.col = v3(0.32f, 0.24f, 0.16f);
+    box(v3(-1.1f, 0.15f, Z1 - 0.15f), v3(1.1f, 1.15f, Z1 - 0.05f));
+    BR.col = slate;
+    for (int s = -1; s <= 1; s += 2) {
+        float ze = Z1 - 0.1f + s * 1.15f, zr = Z1 - 0.1f;
+        vec3 e0 = v3(-1.9f, 2.25f, ze), e1 = v3(1.9f, 2.25f, ze), r1 = v3(1.9f, 3.25f, zr), r0 = v3(-1.9f, 3.25f, zr);
+        if (s > 0) lm_quad(e0, e1, r1, r0); else lm_quad(e1, e0, r0, r1);
+    }
+    /* nave */
+    float nx0 = -8.2f, nx1 = 3.2f, nd = 3.6f, ne = 5.4f, nr = 8.3f;
+    BR.layer = 0; BR.col = stone; BR.uvs = 2.2f;
+    box_skip(v3(nx0, -1.2f, -nd), v3(nx1, ne, nd), 0);
+    gable_end(nx0, nd, ne, nr, -1, 0, stone);
+    gable_roof(nx0 - 0.3f, nx1 + 0.1f, nd + 0.35f, nr, ne - 0.25f, 0, slate);
+    /* chancel, lower and narrower, at the east end */
+    BR.layer = 0; BR.col = stone;
+    box(v3(nx1, -1.2f, -2.7f), v3(nx1 + 4.6f, 4.6f, 2.7f));
+    gable_end(nx1 + 4.6f, 2.7f, 4.6f, 6.9f, 1, 0, stone);
+    gable_roof(nx1 - 0.1f, nx1 + 4.9f, 3.0f, 6.9f, 4.35f, 0, slate);
+    /* tower at the west end */
+    float tx0 = nx0 - 4.4f, tx1 = nx0 + 0.1f, td = 2.5f, th = 13.5f;
+    BR.layer = 0; BR.col = v3(0.82f, 0.78f, 0.68f);
+    box(v3(tx0, -1.2f, -td), v3(tx1, th, td));
+    BR.col = v3(0.74f, 0.71f, 0.62f);
+    box(v3(tx0 - 0.18f, th, -td - 0.18f), v3(tx1 + 0.18f, th + 0.35f, td + 0.18f));
+    if (L->kind == 0) {
+        for (int a = 0; a < 2; a++) for (int b = 0; b < 3; b++) {
+            float bx = a ? tx1 - 0.55f : tx0 - 0.18f, bz = -td - 0.18f + b * (2 * td - 0.5f) / 2.f;
+            box(v3(bx, th + 0.35f, bz), v3(bx + 0.75f, th + 1.25f, bz + 0.7f));
+            float bz2 = a ? td - 0.55f : -td - 0.18f, bx2 = tx0 - 0.18f + b * (tx1 - tx0 + 0.36f - 0.75f) / 2.f;
+            box(v3(bx2, th + 0.35f, bz2), v3(bx2 + 0.75f, th + 1.25f, bz2 + 0.72f));
+        }
+    } else {
+        BR.layer = 0; BR.col = slate;
+        float cx = (tx0 + tx1) * 0.5f, apex = th + 7.5f;
+        vec3 top = v3(cx, apex, 0);
+        vec3 c4[4] = { v3(tx0 - 0.2f, th + 0.35f, -td - 0.2f), v3(tx1 + 0.2f, th + 0.35f, -td - 0.2f), v3(tx1 + 0.2f, th + 0.35f, td + 0.2f), v3(tx0 - 0.2f, th + 0.35f, td + 0.2f) };
+        for (int k = 0; k < 4; k++) {
+            vec3 a = c4[k], b = c4[(k + 1) & 3];
+            vec3 n = v3_norm(v3_cross(v3_sub(b, a), v3_sub(top, a)));
+            tri_n(a, b, top, n, n, n, 0, 0, 1, 0, .5f, 1);
+        }
+    }
+    /* lancets along the nave sides, and a west door */
+    for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 3; k++) {
+        float x = nx0 + 2.2f + k * 3.2f;
+        /* side windows: rotate by drawing in x/z swapped via manual quads */
+        float z = s * (nd + 0.0f);
+        float zf = z + s * 0.03f;
+        float w = 0.38f, yb = 2.0f, hh = 2.6f, spring = yb + hh - w * 1.1f;
+        BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.06f, 0.07f, 0.10f); BR.emis = 0;
+        if (s > 0) lm_quad(v3(x - w, yb, zf), v3(x + w, yb, zf), v3(x + w, spring, zf), v3(x - w, spring, zf));
+        else lm_quad(v3(x + w, yb, zf), v3(x - w, yb, zf), v3(x - w, spring, zf), v3(x + w, spring, zf));
+        vec3 n = v3(0, 0, (float)s);
+        vec3 a = v3(x - w, spring, zf), b = v3(x + w, spring, zf), c = v3(x, yb + hh, zf);
+        if (s > 0) tri_n(a, b, c, n, n, n, 0, 0, 1, 0, .5f, 1); else tri_n(b, a, c, n, n, n, 0, 0, 1, 0, .5f, 1);
+        BR.mat = M_OPAQUE;
+    }
+    lancet((tx0 + tx1) * 0.5f, 9.6f, td, 1, 0.32f, 1.8f, 0);
+    BR.layer = 0; BR.col = v3(0.30f, 0.22f, 0.14f); BR.mat = M_OPAQUE;
+    wall_quad(nx0 - 0.0f, 0, nx0, 0, nd, 1);
+    /* porch on the south side facing the road */
+    BR.layer = 0; BR.col = stone;
+    box(v3(-3.4f, -0.3f, nd), v3(-1.2f, 3.0f, nd + 2.2f));
+    gable_roof(-3.6f, -1.0f, nd + 2.4f, 4.0f, 3.0f, 0, slate);
+    BR.layer = 0; BR.col = v3(0.28f, 0.20f, 0.13f);
+    wall_quad(-2.75f, 0.0f, -1.85f, 2.2f, nd + 2.22f, 1);
+    /* headstones */
+    BR.layer = 0; BR.col = v3(0.70f, 0.70f, 0.66f);
+    for (int k = 0; k < (lod ? 6 : 14); k++) {
+        uint32_t hh = ihash(q, k, 915);
+        float x = -11.0f + (hh & 255) / 255.f * 22.0f, z = -10.5f + ((hh >> 8) & 255) / 255.f * 8.0f;
+        if (x > tx0 - 1 && x < nx1 + 5.5f && z > -nd - 1.2f && z < nd + 3.0f) z = -nd - 2.0f - ((hh >> 16) & 3);
+        float hw = 0.28f + ((hh >> 18) & 3) * 0.04f, ht = 0.7f + ((hh >> 20) & 3) * 0.12f;
+        box(v3(x - hw, -0.2f, z - 0.07f), v3(x + hw, ht, z + 0.07f));
+    }
+    /* yew */
+    if (!lod || 1) {
+        float yx = 9.2f, yz = 8.2f;
+        BR.layer = 0; BR.col = v3(0.45f, 0.32f, 0.22f);
+        tube(v3(yx, -0.3f, yz), v3(yx, 2.4f, yz), 0.38f, 0.28f, 6, 1);
+        BR.layer = 0; BR.col = v3(0.07f, 0.16f, 0.07f);
+        tube(v3(yx, 1.3f, yz), v3(yx, 4.2f, yz), 2.5f, 2.1f, 8, 1);
+        tube(v3(yx, 4.0f, yz), v3(yx, 7.2f, yz), 2.2f, 0.3f, 8, 1);
+    }
+    br_reset();
+    (void)q;
+}
+
+static const char *PUB_NAMES[] = { "THE RED LION", "THE PLOUGH", "THE CROWN", "THE WHITE HART", "THE BELL", "THE SWAN", "THE ROYAL OAK", "THE GREEN MAN", "THE FOX AND HOUNDS", "THE GEORGE" };
+static void bench(float x, float z) {
+    BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.42f, 0.30f, 0.18f);
+    box(v3(x - 0.8f, 0.42f, z - 0.22f), v3(x + 0.8f, 0.50f, z + 0.22f));
+    box(v3(x - 0.8f, 0.50f, z - 0.26f), v3(x + 0.8f, 0.92f, z - 0.18f));
+    BR.col = v3(0.15f, 0.15f, 0.15f);
+    box(v3(x - 0.72f, 0, z - 0.18f), v3(x - 0.64f, 0.42f, z + 0.18f));
+    box(v3(x + 0.64f, 0, z - 0.18f), v3(x + 0.72f, 0.42f, z + 0.18f));
+}
+static void pub(const landmark *L, int lod) {
+    uint32_t q = L->h;
+    br_place((float)(L->x - CX0), L->y, (float)(L->z - CZ0), L->yaw, 1);
+    BR.uvs = 2.4f; BR.mat = M_OPAQUE; BR.emis = 0;
+    float W = 7.2f, D = 4.4f, E = 5.6f, rh = 2.6f;
+    int render = (q >> 5) & 1;
+    vec3 wc = render ? v3(0.94f, 0.90f, 0.80f) : v3(0.96f, 0.90f, 0.80f);
+    BR.layer = 0; BR.col = render ? v3(0.93f, 0.88f, 0.76f) : v3(0.62f, 0.32f, 0.24f);
+    box_skip(v3(-W, -1.4f, -D), v3(W, E, D), 0);
+    gable_end(-W, D, E, E + rh, -1, BR.layer, wc);
+    gable_end(W, D, E, E + rh, 1, BR.layer, wc);
+    gable_roof(-W - 0.35f, W + 0.35f, D + 0.4f, E + rh, E - 0.2f, 0, v3(0.28f, 0.30f, 0.34f));
+    BR.layer = 0; BR.col = v3(0.9f, 0.85f, 0.8f);
+    box(v3(W - 1.6f, E + rh - 0.6f, -0.4f), v3(W - 0.8f, E + rh + 1.1f, 0.4f));
+    /* windows and door, warm at night */
+    for (int fl = 0; fl < 2; fl++) for (int k = 0; k < 4; k++) {
+        float x = -W + 2 * W * (k + 0.5f) / 4.f, y = fl ? 4.0f : 1.55f;
+        int door = fl == 0 && k == 1;
+        float ww = door ? 0.55f : 0.62f, hh = door ? 1.1f : 0.75f; if (door) y = 1.1f;
+        BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.95f, 0.95f, 0.92f);
+        wall_quad(x - ww - 0.1f, y - hh - 0.1f, x + ww + 0.1f, y + hh + 0.1f, D + 0.03f, 1);
+        if (door) { BR.col = v3(0.18f, 0.28f, 0.20f); wall_quad(x - ww, y - hh, x + ww, y + hh, D + 0.05f, 1); }
+        else {
+            BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.05f, 0.06f, 0.07f); BR.emis = 1.0f;
+            wall_quad(x - ww, y - hh, x + ww, y + hh, D + 0.055f, 1);
+            BR.emis = 0; BR.mat = M_OPAQUE;
+        }
+    }
+    /* hanging sign on a bracket at the front corner */
+    BR.layer = 0; BR.col = v3(0.20f, 0.16f, 0.12f);
+    box(v3(-W - 0.1f, 3.7f, D + 0.1f), v3(-W + 0.1f, 4.6f, D + 0.15f));
+    box(v3(-W - 0.05f, 4.45f, D + 0.1f), v3(-W + 0.05f, 4.55f, D + 1.7f));
+    const char *name = PUB_NAMES[(q >> 9) % (sizeof PUB_NAMES / sizeof *PUB_NAMES)];
+    float sw = strlen(name) * 0.15f + 0.3f;
+    BR.col = v3(0.12f, 0.10f, 0.08f);
+    box(v3(-W - sw * 0.5f - 0.05f, 3.15f, D + 1.25f), v3(-W + sw * 0.5f + 0.05f, 4.35f, D + 1.33f));
+    BR.col = v3(0.10f, 0.22f, 0.14f);
+    box(v3(-W - sw * 0.5f, 3.22f, D + 1.33f), v3(-W + sw * 0.5f, 4.28f, D + 1.36f));
+    sign_text(name, -W, 3.78f, D + 1.375f, 1, 0.075f, v3(0.95f, 0.86f, 0.55f));
+    /* back of the board */
+    BR.layer = 0; BR.col = v3(0.10f, 0.22f, 0.14f);
+    wall_quad(-W - sw * 0.5f, 3.22f, -W + sw * 0.5f, 4.28f, D + 1.24f, -1);
+    bench(-3.2f, D + 2.0f); bench(3.4f, D + 2.0f);
+    /* small gravel car park to the side */
+    BR.layer = 0; BR.col = v3(0.85f, 0.82f, 0.74f); BR.mat = M_OPAQUE;
+    lm_quad(v3(W + 0.6f, 0.03f, -D - 1.0f), v3(W + 9.0f, 0.03f, -D - 1.0f), v3(W + 9.0f, 0.03f, D + 3.5f), v3(W + 0.6f, 0.03f, D + 3.5f));
+    br_reset();
+    (void)lod;
+}
+
 static void build_chunk(chunk *c) {
     CX0 = c->cx * CHUNK; CZ0 = c->cz * CHUNK;
     double x0 = CX0, z0 = CZ0, x1 = x0 + CHUNK, z1 = z0 + CHUNK;
@@ -1182,6 +1487,26 @@ static void build_chunk(chunk *c) {
         if (!dup) cottage(&hs[k], lod);
     }
     br_reset();
+    /* ---- parish churches and pubs, deterministic per village ---- */
+    {
+        static __thread landmark lm[64]; int nlm = 0;
+        hood HL; hood_get(&HL, x0 - 200, z0 - 200, x1 + 200, z1 + 200);
+        for (int k = 0; k < HL.nnode; k++) if (HL.node[k].village) {
+            int ni = ifloor(HL.node[k].x / MACRO), nj = ifloor(HL.node[k].z / MACRO);
+            nlm += village_landmarks(&HL, hs, nh, &HL.node[k], ni, nj, lm + nlm);
+            if (nlm > 56) break;
+        }
+        for (int k = 0; k < HL.nroad && nlm < 62; k++) nlm += road_pub(&HL, hs, nh, HL.road[k], lm + nlm);
+        BR.m = &c->wm;
+        for (int k = 0; k < nlm; k++) if (in_chunk(lm[k].x, lm[k].z)) {
+            int dup = 0; for (int o = 0; o < k; o++) if (lm[o].x == lm[k].x && lm[o].z == lm[k].z) dup = 1;
+            if (dup) continue;
+            if (getenv("SH_LMDBG")) fprintf(stderr, "landmark kind %d at %.0f,%.0f yaw %.2f\n", lm[k].kind, lm[k].x, lm[k].z, lm[k].yaw);
+            if (lm[k].kind <= 1) church(&lm[k], lod); else pub(&lm[k], lod);
+        }
+        br_reset();
+        hood_put(&HL);
+    }
     free(run.p);
     /* bounds */
     mesh *ms[4] = { &c->wm, &c->rm, &c->wa, &c->cm };
