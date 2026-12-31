@@ -942,7 +942,7 @@ static void church(const landmark *L, int lod) {
     int st = (q >> 7) % 3;
     int wl = st == 2 ? L_DRYSTONE : L_STONE;
     vec3 stone = st == 0 ? v3(0.84f, 0.83f, 0.78f) : st == 1 ? v3(0.96f, 0.88f, 0.72f) : v3(0.76f, 0.74f, 0.68f);
-    vec3 tstone = v3_scale(stone, 0.86f);
+    vec3 tstone = v3_scale(stone, L->kind == 1 ? 0.68f : 0.86f);
     vec3 quoin = st == 1 ? v3(0.98f, 0.92f, 0.78f) : v3(0.90f, 0.88f, 0.82f);
     int rl = ((q >> 10) & 1) ? L_SLATE : L_ROOF;
     vec3 rcol = rl == L_SLATE ? v3(0.56f, 0.60f, 0.66f) : v3(0.70f, 0.66f, 0.58f);
@@ -1036,9 +1036,17 @@ static void church(const landmark *L, int lod) {
             box(v3(bx2, th + 0.38f, bz2), v3(bx2 + 0.80f, th + 1.38f, bz2 + 0.78f));
         }
     } else {
-        /* tall tapered stone/slate spire with proper UVs */
-        BR.layer = rl; BR.col = rcol;
-        float cx = (tx0 + tx1) * 0.5f, apex = th + 10.5f;
+        /* tall tapered slate spire, with corner pinnacles at the tower top */
+        BR.layer = L_SLATE; BR.col = v3(0.40f, 0.44f, 0.50f);
+        float cx = (tx0 + tx1) * 0.5f, apex = th + 11.2f;
+        BR.layer = L_STONE; BR.col = quoin;
+        for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) {
+            float px0 = a ? tx1 - 0.42f : tx0 - 0.28f;
+            float pz0 = b ? td - 0.42f : -td - 0.28f;
+            box(v3(px0, th + 0.38f, pz0), v3(px0 + 0.70f, th + 2.15f, pz0 + 0.70f));
+            box(v3(px0 + 0.12f, th + 2.15f, pz0 + 0.12f), v3(px0 + 0.58f, th + 2.85f, pz0 + 0.58f));
+        }
+        BR.layer = L_SLATE; BR.col = v3(0.40f, 0.44f, 0.50f);
         vec3 top = v3(cx, apex, 0);
         vec3 c4[4] = { v3(tx0 - 0.15f, th + 0.38f, -td - 0.15f), v3(tx1 + 0.15f, th + 0.38f, -td - 0.15f), v3(tx1 + 0.15f, th + 0.38f, td + 0.15f), v3(tx0 - 0.15f, th + 0.38f, td + 0.15f) };
         for (int k = 0; k < 4; k++) {
@@ -1062,6 +1070,24 @@ static void church(const landmark *L, int lod) {
             float ly = 10.8f + lv * 0.36f;
             wall_quad(tcx - 0.42f, ly, tcx + 0.42f, ly + 0.12f, z + s * 0.075f, s);
         }
+    }
+    /* west face of a spire tower: louvred belfry opening and a lower lancet, so that face is not blank */
+    if (L->kind == 1) {
+        float wx = tx0;
+        /* belfry opening and lower lancet on the west face */
+        BR.layer = L_STONE; BR.col = v3(0.84f, 0.80f, 0.72f);
+        box(v3(wx - 0.06f, 10.45f, -0.62f), v3(wx + 0.02f, 13.05f, 0.62f));
+        BR.layer = 0; BR.col = v3(0.06f, 0.07f, 0.10f);
+        box(v3(wx - 0.08f, 10.60f, -0.46f), v3(wx - 0.01f, 12.75f, 0.46f));
+        BR.layer = L_PLANK; BR.col = v3(0.16f, 0.13f, 0.10f);
+        for (int lv = 0; lv < 5; lv++) {
+            float ly = 10.85f + lv * 0.36f;
+            box(v3(wx - 0.11f, ly, -0.42f), v3(wx - 0.06f, ly + 0.11f, 0.42f));
+        }
+        BR.layer = L_STONE; BR.col = v3(0.84f, 0.80f, 0.72f);
+        box(v3(wx - 0.06f, 3.25f, -0.50f), v3(wx + 0.02f, 5.55f, 0.50f));
+        BR.layer = 0; BR.col = v3(0.06f, 0.07f, 0.10f);
+        box(v3(wx - 0.08f, 3.40f, -0.34f), v3(wx - 0.01f, 5.30f, 0.34f));
     }
     /* tower clock face on the road-facing (+z) side */
     BR.layer = 0; BR.mat = M_OPAQUE;

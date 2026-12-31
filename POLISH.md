@@ -288,3 +288,10 @@ Findings:
 - `src/by_frame.c`: rewrote `draw_kites()` so kites circle in deterministic 320 m world-space thermal cells over open terrain (completely independent of car yaw), with true flight-tangent heading, banking roll into the turn (`-0.42 * dir`), altitude above local `terrain_nat`, and larger `3.8` scale so the angled rufous wings, pale wing windows, dark fingered tips, and forked tail read clearly from the chase camera.
 - `src/by_sound.c`: added `s_kite()` — occasional thin synthesised whistling "weee-ooo" call (plus optional soft trill) overhead every 28–65 s in daytime dry weather.
 - Verified visually in headless scene 1 (`v2_kite_38.jpg`, `v2_kite_s1_crop.jpg`) and compiled cleanly with 0 warnings/errors.
+
+### 2026-12-31 09:55 GMT — High kites and spire church
+- Red kites now fly about 62–146 m up (forced screenshot thermal at 78 m), drawn out to 720 m so they stay in the chase-camera sky. They appear in about one 320 m thermal cell in twenty-two, at most two at once.
+- Kite planform redrawn: longer wings with a wrist bend, swept outer wing, five separated dark primaries, and a longer deeply forked tail. Flap amplitude reduced to 0.006. The planform is turned to face the camera so the chase view sees the outline instead of an edge-on dash.
+- Kite call height raised from py+28 to py+95.
+- Spire church: spire is dark slate instead of brown roof tile, tower darkened, corner pinnacles added, and the blank west face given a louvred belfry opening and a lower window.
+- Screenshots: shots/polish/round3/kite_chase.jpg, kite_left_crop.jpg, kite_right_crop.jpg, spire_before.jpg, spire_after.jpg, spire_west_after.jpg.

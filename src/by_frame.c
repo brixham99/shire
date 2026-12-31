@@ -209,43 +209,72 @@ static void ktri(mesh *m, vec3 a, vec3 b, vec3 c, vec3 col) {
     vec3 n = v3_norm(v3_cross(v3_sub(b, a), v3_sub(c, a)));
     kv(m, a, n, col); kv(m, b, n, col); kv(m, c, n, col);
 }
+static void kpoly(mesh *m, const float *xz, int n, float sx, float y, vec3 col) {
+    /* fan-triangulate a convex outline given as x,z pairs; sx mirrors to the left wing */
+    for (int i = 1; i + 1 < n; i++) {
+        vec3 a = v3(sx * xz[0], y, xz[1]);
+        vec3 b = v3(sx * xz[2 * i], y, xz[2 * i + 1]);
+        vec3 c = v3(sx * xz[2 * i + 2], y, xz[2 * i + 3]);
+        if (sx < 0) ktri(m, a, c, b, col); else ktri(m, a, b, c, col);
+    }
+}
 static void kite_build(mesh *m, float t, float phase) {
-    vec3 body = v3(0.66f, 0.30f, 0.13f), wing = v3(0.58f, 0.25f, 0.11f), dark = v3(0.16f, 0.07f, 0.04f);
-    vec3 pale = v3(0.93f, 0.86f, 0.70f), tailc = v3(0.74f, 0.33f, 0.14f), head = v3(0.78f, 0.72f, 0.60f);
-    float flap = sinf(t * 1.1f + phase) * 0.05f;
-    float twist = sinf(t * 0.55f + phase * 1.7f);
-    twist = twist > 0.55f ? (twist - 0.55f) / 0.45f : 0;
-    /* body and pale head, nose at +z */
-    ktri(m, v3(0, 0.05f, 0.78f), v3(-0.16f, 0.0f, 0.28f), v3(0.16f, 0.0f, 0.28f), head);
-    ktri(m, v3(0, 0.04f, 0.34f), v3(-0.18f, 0.0f, -0.42f), v3(0.18f, 0.0f, -0.42f), body);
-    ktri(m, v3(-0.16f, -0.04f, 0.30f), v3(0.0f, -0.06f, 0.72f), v3(0.16f, -0.04f, 0.30f), body);
+    /* Red kite planform: long wings with a clear bend at the wrist, swept outer wing,
+     * splayed dark primaries, slim body, long deeply forked tail. Units are metres. */
+    vec3 wing = v3(0.42f, 0.18f, 0.08f), dark = v3(0.08f, 0.035f, 0.02f);
+    vec3 pale = v3(0.78f, 0.68f, 0.50f), tailc = v3(0.55f, 0.24f, 0.10f), body = v3(0.32f, 0.14f, 0.07f);
+    float flap = sinf(t * 0.45f + phase) * 0.006f;
+    /* inner wing, root to wrist: leading edge nearly straight, trailing edge broad */
+    static const float IN[] = {
+        0.08f,  0.34f,   0.62f,  0.30f,   1.18f,  0.22f,
+        1.18f, -0.28f,   0.62f, -0.34f,   0.08f, -0.30f,
+    };
+    /* outer wing, wrist to hand, swept back so the wrist is a visible kink */
+    static const float OUT[] = {
+        1.12f,  0.24f,   1.62f, -0.02f,   2.05f, -0.38f,
+        1.98f, -0.78f,   1.55f, -0.62f,   1.12f, -0.30f,
+    };
+    static const float WIN[] = {
+        1.28f,  0.02f,   1.72f, -0.22f,   1.68f, -0.52f,   1.26f, -0.28f,
+    };
+    static const float BODY[] = {
+        0.00f, 0.72f, 0.08f, 0.50f, 0.11f, 0.08f, 0.08f, -0.42f,
+       -0.08f, -0.42f, -0.11f, 0.08f, -0.08f, 0.50f,
+    };
+    /* long tail, deep fork: outer tips far back, notch cut well forward */
+    static const float TAIL[] = {
+       -0.10f, -0.36f,  0.10f, -0.36f,  0.22f, -1.15f,  0.48f, -2.15f,
+        0.00f, -1.05f,
+       -0.48f, -2.15f, -0.22f, -1.15f,
+    };
     for (int s = -1; s <= 1; s += 2) {
         float sx = (float)s;
-        /* long angled wings: leading edge swept back, broad inner wing, narrower hand */
-        vec3 rootF = v3(sx * 0.12f, 0.02f, 0.34f), rootB = v3(sx * 0.14f, 0.00f, -0.34f);
-        vec3 midF  = v3(sx * 1.15f, 0.10f + flap, 0.02f), midB = v3(sx * 1.05f, 0.06f + flap, -0.62f);
-        vec3 tipF  = v3(sx * 2.55f, 0.22f + flap * 1.5f, -0.55f), tipB = v3(sx * 2.28f, 0.16f + flap * 1.5f, -1.05f);
-        vec3 finger = v3(sx * 2.72f, 0.20f + flap * 1.5f, -0.86f);
-        ktri(m, rootF, midF, midB, wing); ktri(m, rootF, midB, rootB, wing);
-        ktri(m, midF, tipF, tipB, wing); ktri(m, midF, tipB, midB, wing);
-        /* pale window on the outer wing, underside */
-        vec3 p0 = v3_lerp(midF, tipF, 0.28f), p1 = v3_lerp(midB, tipB, 0.26f);
-        vec3 p2 = v3_lerp(midF, tipF, 0.72f), p3 = v3_lerp(midB, tipB, 0.68f);
-        p0.y -= 0.01f; p1.y -= 0.01f; p2.y -= 0.01f; p3.y -= 0.01f;
-        ktri(m, p0, p2, p3, pale); ktri(m, p0, p3, p1, pale);
-        /* dark fingered tip */
-        vec3 d0 = v3_lerp(midF, tipF, 0.78f), d1 = v3_lerp(midB, tipB, 0.74f);
-        ktri(m, d0, tipF, finger, dark); ktri(m, d0, finger, tipB, dark); ktri(m, d0, tipB, d1, dark);
+        kpoly(m, IN, 6, sx, 0.02f + flap, wing);
+        kpoly(m, OUT, 6, sx, 0.02f + flap, wing);
+        kpoly(m, WIN, 4, sx, 0.024f, pale);
+        /* five separated primary fingers */
+        static const float F[5][4] = {
+            {1.92f, -0.36f, 2.55f, -0.42f},
+            {1.96f, -0.48f, 2.62f, -0.68f},
+            {1.94f, -0.60f, 2.46f, -0.96f},
+            {1.86f, -0.70f, 2.18f, -1.18f},
+            {1.74f, -0.76f, 1.86f, -1.32f},
+        };
+        for (int f = 0; f < 5; f++) {
+            float bx = F[f][0], bz = F[f][1], tx = F[f][2], tz = F[f][3];
+            float dx = tx - bx, dz = tz - bz, l = sqrtf(dx * dx + dz * dz);
+            float hw = 0.070f;
+            float nx = -dz / l * hw, nz = dx / l * hw;
+            vec3 a = v3(sx * (bx + nx), 0.026f, bz + nz), b = v3(sx * (bx - nx), 0.026f, bz - nz), c = v3(sx * tx, 0.026f, tz);
+            if (sx < 0) ktri(m, a, c, b, dark); else ktri(m, a, b, c, dark);
+        }
+        {
+            static const float HAND[] = { 1.78f, -0.32f, 2.06f, -0.40f, 2.00f, -0.80f, 1.70f, -0.72f };
+            kpoly(m, HAND, 4, sx, 0.025f, dark);
+        }
     }
-    /* long forked tail */
-    float tw = twist * 0.55f;
-    vec3 baseL = v3(-0.16f, 0.0f, -0.38f), baseR = v3(0.16f, 0.0f, -0.38f);
-    vec3 ltip = v3(-0.62f - tw * 0.15f, tw * 0.25f, -1.85f);
-    vec3 rtip = v3( 0.62f - tw * 0.15f, -tw * 0.25f, -1.85f);
-    vec3 notch = v3(0.0f, 0.0f, -1.28f);
-    ktri(m, baseL, ltip, notch, tailc);
-    ktri(m, baseL, notch, baseR, tailc);
-    ktri(m, baseR, notch, rtip, tailc);
+    kpoly(m, TAIL, 7, 1.f, 0.012f, tailc);
+    kpoly(m, BODY, 7, 1.f, 0.035f, body);
 }
 static void draw_kites(void) {
     if (getenv("SH_NOKITE")) return;
@@ -257,63 +286,74 @@ static void draw_kites(void) {
     if (!kiteVAO) { glGenVertexArrays(1, &kiteVAO); glGenBuffers(1, &kiteVBO); }
 
     /* world-space thermals on a 320 m grid: natural circling independent of the car's yaw */
+    int drawn = 0;
     int ci0 = ifloor(G.px / 320.0), cj0 = ifloor(G.pz / 320.0);
     for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++) {
         int ci = ci0 + di, cj = cj0 + dj;
         uint32_t kh = ihash(ci, cj, 777);
         int is_here = (di == 0 && dj == 0);
-        if (!force && (kh % 11) >= 6) continue;
+        if (!force && (kh % 22) != 0) continue;   /* occasional: about one 320 m cell in twenty-two */
         if (force && !is_here) continue;
 
         double tx = (ci + 0.25 + 0.5 * ((kh & 255) / 255.0)) * 320.0;
         double tz = (cj + 0.25 + 0.5 * (((kh >> 8) & 255) / 255.0)) * 320.0;
         if (force && is_here) {
             /* fixed world-space field thermal near scene 1's open field, independent of car yaw */
-            tx = 355.0; tz = 635.0;
+            tx = 560.0; tz = 900.0;   /* ahead of scene 1, far enough that a 90 m bird sits in the chase-camera sky */
         }
         double dtx = tx - G.px, dtz = tz - G.pz;
-        if (dtx * dtx + dtz * dtz > 340.0 * 340.0) continue;
+        if (dtx * dtx + dtz * dtz > 720.0 * 720.0) continue;   /* high birds stay visible when far ahead */
 
-        int two = ((kh >> 16) % 3) == 0;
+        int two = ((kh >> 16) & 1) != 0;
         if (force && getenv("SH_KITE2")) two = 1;
         int nk = two ? 2 : 1;
+        if (drawn >= 2) break;
+        if (drawn + nk > 2) nk = 2 - drawn;
+        drawn += nk;
         float dir = (kh & 512) ? 1.0f : -1.0f;
-        float base_y = terrain_nat(tx, tz) + (force ? 20.0f : 23.0f + ((kh >> 18) & 15) * 0.9f);
+        float base_y = terrain_nat(tx, tz) + (force ? 78.0f : 62.0f + ((kh >> 18) & 15) * 5.6f);   /* 62..146 m */
 
         for (int k = 0; k < nk; k++) {
-            float rad = 28.0f + ((kh >> 22) & 7) * 2.2f + k * 9.0f;
+            float rad = 38.0f + ((kh >> 22) & 7) * 3.0f + k * 11.0f;
             float w = (0.14f + ((kh >> 25) & 7) * 0.014f) * dir;
             float ang = (force ? 1.15f : ((kh & 1023) / 1023.0f) * TAU) + G.t * w + k * 2.5f;
             double cx = tx + cosf(ang) * rad;
             double cz = tz + sinf(ang) * rad;
-            float cy = base_y + k * 4.0f + 2.4f * sinf(G.t * 0.13f + k * 1.9f);
+            float cy = base_y + k * 7.0f + 3.0f * sinf(G.t * 0.11f + k * 1.9f);
 
             /* true flight tangent heading + banking roll into the turn */
             float vx = -sinf(ang) * dir, vz = cosf(ang) * dir;
             float heading = atan2f(vx, vz);
-            float bank = -0.42f * dir + 0.06f * sinf(G.t * 0.4f + k);
-            float scale = 3.8f;
+            float bank = -0.22f * dir + 0.03f * sinf(G.t * 0.3f + k);
+            float scale = 6.4f;
 
             mesh tmp; memset(&tmp, 0, sizeof tmp);
             kite_build(&tmp, G.t, k * 1.7f + (kh & 15));
             float cb = cosf(bank), sb = sinf(bank);
             float c = cosf(heading), sn = sinf(heading);
             vec3 org = rel(cx, cy, cz);
+            /* Face the planform toward the camera so a high bird reads as a kite
+             * silhouette from the chase view, and stays a planform when seen from below. */
+            vec3 tocam = v3_norm(v3_sub(G.cam, org));
+            vec3 fwd = v3(vx, 0.0f, vz);
+            float fd = fwd.x * tocam.x + fwd.y * tocam.y + fwd.z * tocam.z;
+            vec3 ff = v3_norm(v3_sub(fwd, v3_scale(tocam, fd)));
+            if (v3_dot(ff, ff) < 0.01f) ff = fwd;
+            vec3 rr = v3_norm(v3_cross(tocam, ff));
             for (int i = 0; i < tmp.n; i++) {
                 V v = tmp.v[i];
                 float lx = v.p[0] * scale, ly = v.p[1] * scale, lz = v.p[2] * scale;
-                /* roll (bank) around local +z, then yaw around +y */
                 float rx = lx * cb - ly * sb;
                 float ry = lx * sb + ly * cb;
-                v.p[0] = org.x + rx * c + lz * sn;
-                v.p[1] = org.y + ry;
-                v.p[2] = org.z - rx * sn + lz * c;
-                float nrx = v.n[0] * cb - v.n[1] * sb;
-                float nry = v.n[0] * sb + v.n[1] * cb;
-                float nrz = v.n[2];
-                v.n[0] = nrx * c + nrz * sn;
-                v.n[1] = nry;
-                v.n[2] = -nrx * sn + nrz * c;
+                v.p[0] = org.x + rx * rr.x + ry * tocam.x + lz * ff.x;
+                v.p[1] = org.y + rx * rr.y + ry * tocam.y + lz * ff.y;
+                v.p[2] = org.z + rx * rr.z + ry * tocam.z + lz * ff.z;
+                float nx = v.n[0] * cb - v.n[1] * sb;
+                float ny = v.n[0] * sb + v.n[1] * cb;
+                float nz = v.n[2];
+                v.n[0] = nx * rr.x + ny * tocam.x + nz * ff.x;
+                v.n[1] = nx * rr.y + ny * tocam.y + nz * ff.y;
+                v.n[2] = nx * rr.z + ny * tocam.z + nz * ff.z;
                 mpush(&km, &v);
             }
             free(tmp.v);

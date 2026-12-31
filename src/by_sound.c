@@ -64,7 +64,7 @@ static void snd_tick(float dt) {
     }
     if (A_owl <= 0) { A_owl = mgs_arange(8, 20); if (night > 0.6f && rain < 0.5f) s_owl(x, y + 4, z); }
     if (A_sheep <= 0) { A_sheep = mgs_arange(14, 40); if (day > 0.4f) s_sheep(px + cosf(a) * 120, py, pz + sinf(a) * 120); }
-    if (A_kite <= 0) { A_kite = mgs_arange(28, 65); if (day > 0.45f && rain < 0.3f) s_kite(px + cosf(a) * 55, py + 28, pz + sinf(a) * 55); }
+    if (A_kite <= 0) { A_kite = mgs_arange(28, 65); if (day > 0.45f && rain < 0.3f) s_kite(px + cosf(a) * 55, py + 95, pz + sinf(a) * 55); }
 }
 static void snd_event(const mgs_aevent *e) {
     switch (e->type) {
