@@ -694,27 +694,27 @@ static void mx_cabin_line(float x0,float y0,float x1,float y1,float width,float 
 
 static void build_modelx(void) {
     vmodel *vm = &VM[VT_MODELX];
-    vm->len = 5.04f; vm->wid = 2.00f; vm->hgt = 1.70f; vm->wheelbase = 2.965f; vm->track = 1.76f; vm->wheel_r = 0.405f;
-    vm->front_axle = 1.48f; vm->rear_axle = -1.485f; vm->paint = rgb(166, 14, 20);   /* Tesla Multi-Coat Red */
+    vm->len = 5.04f; vm->wid = 2.00f; vm->hgt = 1.80f; vm->wheelbase = 2.965f; vm->track = 1.76f; vm->wheel_r = 0.448f;
+    vm->front_axle = 1.38f; vm->rear_axle = -1.585f; vm->paint = rgb(166, 14, 20);   /* Tesla Multi-Coat Red */
     /* True tall bulbous Tesla Model X crossover SUV silhouette (5.04m L x 2.00m W x 1.70m H):
      * - High, short, rounded tail (1.24m at u=0.05) sweeping smoothly up the fastback hatch
      * - Full high dome roof peaking at 1.70m (u=0.40..0.52) over both front & falcon-wing rows
      * - Long steeply-raked panoramic windscreen (u=0.56..0.78)
      * - Short, high, chunky rounded bonnet & nose (1.06m at u=0.84 -> 0.88m at u=0.95 -> 0.64m at u=0.99) */
     static const float top[] = {
-        0.00f, 1.160f,  0.04f, 1.225f,  0.07f, 1.300f,  0.12f, 1.395f,  0.18f, 1.485f,
-        0.25f, 1.570f,  0.33f, 1.640f,  0.43f, 1.680f,  0.52f, 1.670f,  0.58f, 1.620f,
-        0.64f, 1.520f,  0.69f, 1.380f,  0.73f, 1.250f,  0.78f, 1.135f,  0.83f, 1.085f,
-        0.89f, 1.035f,  0.94f, 0.980f,  0.98f, 0.900f,  1.00f, 0.795f
+        0.00f, 1.150f,  0.035f, 1.250f,  0.07f, 1.390f,  0.11f, 1.540f,  0.16f, 1.670f,
+        0.22f, 1.760f,  0.29f, 1.805f,  0.37f, 1.800f,  0.46f, 1.760f,  0.54f, 1.690f,
+        0.61f, 1.580f,  0.67f, 1.450f,  0.73f, 1.320f,  0.79f, 1.200f,  0.85f, 1.115f,
+        0.91f, 1.045f,  0.96f, 0.970f,  0.985f, 0.890f,  1.00f, 0.800f
     };
     /* Rising SUV beltline: high chunky doors (1.06m front rising to 1.18m rear haunch!) */
     static const float belt[] = {
-        0.00f, 1.120f,  0.06f, 1.150f,  0.18f, 1.160f,  0.36f, 1.150f,  0.54f, 1.120f,
-        0.70f, 1.095f,  0.82f, 1.070f,  0.91f, 1.025f,  0.97f, 0.965f,  1.00f, 0.895f
+        0.00f, 1.040f,  0.06f, 1.055f,  0.18f, 1.045f,  0.36f, 1.030f,  0.54f, 1.010f,
+        0.70f, 0.990f,  0.82f, 0.970f,  0.91f, 0.940f,  0.97f, 0.900f,  1.00f, 0.850f
     };
     /* High SUV ground clearance (~0.24m rocker, 0.36m front/rear bumper aprons) */
     static const float bot[] = {
-        0.00f, 0.330f,  0.06f, 0.270f,  0.93f, 0.270f,  0.98f, 0.285f,  1.00f, 0.320f
+        0.00f, 0.390f,  0.06f, 0.340f,  0.93f, 0.340f,  0.98f, 0.350f,  1.00f, 0.380f
     };
     static const float wid[] = {
         0.00f, 0.840f,  0.03f, 0.930f,  0.10f, 0.985f,  0.20f, 1.000f,  0.82f, 1.000f,
@@ -726,7 +726,7 @@ static void build_modelx(void) {
     };
     carprof cp = { top, belt, bot, wid, roofw, 19, 10, 5, 8, 7, vm->len,
                    0.08f, 0.775f, 0.46f, 0.775f, 0.015f, 0.17f, 1,
-                   vm->rear_axle, vm->front_axle, vm->wheel_r + 0.062f, vm->wheel_r, 1 };
+                   vm->rear_axle, vm->front_axle, vm->wheel_r + 0.038f, vm->wheel_r, 1 };
     loft_body(vm, &cp, vm->paint);
 
     /* wheel-well housings: dark inner arches behind each 22" wheel */
@@ -742,6 +742,43 @@ static void build_modelx(void) {
             tri_n(p0, p1, p2, n0, n0, n1, 0, 0, 1, 0, 1, 1); tri_n(p0, p2, p3, n0, n1, n1, 0, 0, 1, 1, 0, 1);
             tri_n(p0, p2, p1, n0, n1, n0, 0, 0, 1, 1, 1, 0); tri_n(p0, p3, p2, n0, n1, n1, 0, 0, 0, 1, 1, 1);
         }
+    }
+    /* dark backing just inside each outer arch, so gaps at the bumper ends do not show the road */
+    BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.018f, 0.018f, 0.020f);
+    for (int ax = 0; ax < 2; ax++) for (int s = -1; s <= 1; s += 2) {
+        float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r;
+        float R = cp.arch_r + 0.030f;
+        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 0.90f;
+        vec3 c = v3(s * xw, yc, zc);
+        vec3 n = v3((float)s, 0, 0);
+        for (int k = 0; k < 28; k++) {
+            float a0 = TAU * k / 28, a1 = TAU * (k + 1) / 28;
+            vec3 p0 = v3(s * xw, yc + sinf(a0) * R, zc + cosf(a0) * R);
+            vec3 p1 = v3(s * xw, yc + sinf(a1) * R, zc + cosf(a1) * R);
+            if (s > 0) tri_n(c, p0, p1, n, n, n, 0, 0, 1, 0, 1, 1);
+            else tri_n(c, p1, p0, n, n, n, 0, 0, 1, 1, 0, 1);
+            vec3 m = v3_scale(n, -1);
+            if (s > 0) tri_n(c, p1, p0, m, m, m, 0, 0, 1, 1, 0, 1);
+            else tri_n(c, p0, p1, m, m, m, 0, 0, 1, 0, 1, 1);
+        }
+    }
+    /* close the pale opening where the front bumper meets the wheel arch */
+    BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.015f, 0.015f, 0.017f);
+    for (int s = -1; s <= 1; s += 2) {
+        float x = s * 0.62f;
+        float z0 = vm->front_axle + vm->wheel_r * 0.55f;
+        float z1 = vm->len * 0.5f - 0.02f;
+        vec3 a0 = v3(x, 0.30f, z0), b0 = v3(x, 0.30f, z1);
+        vec3 c0 = v3(x, 0.46f, z1), d0 = v3(x, 0.42f, z0);
+        mx_double_quad(a0, b0, c0, d0);
+    }
+    for (int s = -1; s <= 1; s += 2) {
+        float x = s * 0.62f;
+        float z1 = vm->rear_axle - vm->wheel_r * 0.55f;
+        float z0 = -vm->len * 0.5f + 0.02f;
+        vec3 a0 = v3(x, 0.30f, z0), b0 = v3(x, 0.30f, z1);
+        vec3 c0 = v3(x, 0.42f, z1), d0 = v3(x, 0.46f, z0);
+        mx_double_quad(a0, b0, c0, d0);
     }
     BR.m = &vm->body; br_reset();
 
