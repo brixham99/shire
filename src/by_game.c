@@ -218,6 +218,14 @@ static int veh_ahead_gap(int self, const redge *e, int dir, float s, float *gap,
     }
     *gap = best; *their_speed = sp; return who;
 }
+/* legal lateral centre-line bounds for a vehicle at s on e, staying inside tarmac + real passing bays and clear of hedges */
+static void veh_lat_bounds(const redge *e, float s, float vhw, float *lo, float *hi) {
+    float bs = 0, bay = edge_bay(e, s, &bs);
+    float pos_p = e->hw + (bs > 0 ? bay : 0.0f);
+    float neg_p = e->hw + (bs < 0 ? bay : 0.0f);
+    *hi = fmaxf(0.0f, fminf(pos_p - 0.15f, pos_p + 0.35f - vhw));
+    *lo = -fmaxf(0.0f, fminf(neg_p - 0.15f, neg_p + 0.35f - vhw));
+}
 static void veh_pose(veh *v) {
     if (v->state == AI_TURN) {
         float t = v->tt, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
@@ -279,7 +287,7 @@ static int single_track(veh *v, int vi, float dt) {
         return 1;
     }
     if (v->state == AI_REVERSE) {
-        if ((v->s - v->rev_to) * v->dir <= 0.5f) { v->state = v->pp_side != 0 ? AI_PULLIN : AI_WAIT; v->lat_t = v->pp_side * (v->e->hw + 1.1f); v->wait_t = 0; v->speed = 0; }
+        if ((v->s - v->rev_to) * v->dir <= 0.5f) { v->state = v->pp_side != 0 ? AI_PULLIN : AI_WAIT; v->pp_s = v->rev_to; v->lat_t = 0; v->wait_t = 0; v->speed = 0; }
         return 1;
     }
     if (who == -2) { if (G.so_ai == vi) { G.so_ai = -1; G.so_player_rev = 0; } v->passing_tucked = 0; return 0; }
@@ -298,7 +306,7 @@ static int single_track(veh *v, int vi, float dt) {
         if (fabsf(G.speed) < 0.3f) G.so_t += dt;
     }
     if (have && dme <= dother + 2) {   /* we are nearer the passing place: pull in and wait */
-        v->state = AI_PULLIN; v->pp_s = pps; v->pp_side = ppside; v->lat_t = ppside * (v->e->hw + 1.1f); v->wait_t = 0; v->yielding = who;
+        v->state = AI_PULLIN; v->pp_s = pps; v->pp_side = ppside; v->lat_t = 0; v->wait_t = 0; v->yielding = who;
         if (who == -1) { G.so_player_rev = 0; G.so_decided = 1; }
         return 1;
     }
@@ -313,7 +321,7 @@ static int single_track(veh *v, int vi, float dt) {
     if (who >= 0) {
         veh *w = &G.V[who]; float w_s, w_side; int w_pp; float w_ref = refuge_behind(w->e, w->s, w->dir, &w_s, &w_side, &w_pp);
         int me = my_pp && (my_ref < w_ref || !w_pp || (my_ref == w_ref && vi < who));
-        if (me && best < 45) { v->state = AI_REVERSE; v->rev_to = my_s; v->pp_side = my_side; v->lat_t = 0; v->yielding = who; }
+        if (me && best < 45) { v->state = AI_REVERSE; v->rev_to = my_s; v->pp_s = my_s; v->pp_side = my_pp ? my_side : 0; v->lat_t = 0; v->yielding = who; }
         else v->target = fminf(v->target, fmaxf(0, (best - 10) * 0.4f));
         return 1;
     }
@@ -325,7 +333,7 @@ static int single_track(veh *v, int vi, float dt) {
     }
     if (G.so_player_rev && G.so_t > 35 && my_pp) G.so_player_rev = 0;   /* a patient driver gives up and backs off */
     if (!G.so_player_rev) {
-        if (best < 40 || v->state == AI_REVERSE) { v->state = AI_REVERSE; v->rev_to = my_s; v->pp_side = my_side; v->lat_t = 0; v->yielding = -1; v->flash_t = 0.4f; }
+        if (best < 40 || v->state == AI_REVERSE) { v->state = AI_REVERSE; v->rev_to = my_s; v->pp_s = my_s; v->pp_side = my_pp ? my_side : 0; v->lat_t = 0; v->yielding = -1; v->flash_t = 0.4f; }
         else v->target = fminf(v->target, fmaxf(0, (best - 14) * 0.5f));
         snprintf(G.hint, sizeof G.hint, "The %s driver is backing up to let you through", v->type == VT_TRACTOR ? "tractor" : v->type == VT_VAN ? "van" : "other");
         G.hint_t = 1.0f;
@@ -373,10 +381,18 @@ static void traffic_update(float dt) {
             v->speed += clampf(tgt - v->speed, -3 * dt, 3 * dt);
         } else if (v->state == AI_PULLIN || v->state == AI_WAIT) {
             float d = (v->pp_s - v->s) * v->dir;
+            float bs = 0, bay = edge_bay(v->e, v->s, &bs);
+            if (v->pp_side != 0 && bay > 0.25f && (bs > 0) == (v->pp_side > 0)) {
+                float tuck = fminf(v->e->hw + 1.1f, v->e->hw + bay - VM[v->type].wid * 0.5f - 0.10f);
+                v->lat_t = v->pp_side * fmaxf(0.0f, tuck);
+            } else {
+                v->lat_t = 0.0f;
+            }
             float tgt = v->state == AI_PULLIN && d > 0 ? fminf(5, d * 0.5f) : 0;
-            if (fabsf(v->lat - v->lat_t) < 0.15f && d < 1) v->state = AI_WAIT;
+            if (fabsf(v->lat - v->lat_t) < 0.2f && d < 1.5f) v->state = AI_WAIT;
             v->speed += clampf(tgt - v->speed, -5 * dt, 2 * dt);
         } else {
+            if (fabsf(v->lat) > v->e->hw - 0.4f) v->target = fminf(v->target, 3.5f);
             v->speed += clampf(v->target - v->speed, -6 * dt, 1.6f * dt);
             if (v->speed < 0) v->speed = 0;
         }
@@ -384,8 +400,9 @@ static void traffic_update(float dt) {
         v->brake = v->speed > 0.3f && v->target < v->speed - 1;
         v->s += v->dir * v->speed * dt;
         v->s = clampf(v->s, 0, v->e->len);
-        float lr = (v->state == AI_PULLIN || v->state == AI_WAIT || v->passing_tucked) ? 1.2f : 2.5f;
+        float lr = (v->state == AI_PULLIN || v->state == AI_WAIT || v->passing_tucked) ? 1.6f : 2.8f;
         v->lat += clampf(v->lat_t - v->lat, -lr * dt, lr * dt);
+        { float llo, lhi; veh_lat_bounds(v->e, v->s, VM[v->type].wid * 0.5f, &llo, &lhi); v->lat = clampf(v->lat, llo, lhi); }
         if (v->passing_tucked && !(G.pe == v->e && (G.ps - v->s) * v->dir > -6)) { v->passing_tucked = 0; v->lat_t = v->dir * lane_of(v->e); }
         if (v->state == AI_DRIVE && !v->passing_tucked) v->lat_t = v->dir * lane_of(v->e);
         v->steer = clampf((v->lat_t - v->lat) * v->dir * 0.3f, -0.4f, 0.4f);
