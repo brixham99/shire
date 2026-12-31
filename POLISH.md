@@ -215,3 +215,8 @@ Findings:
 - Model X: compared with the reference photos, the nose and tail are taller and fuller, and the rear glass extends closer to the tailgate, reducing the broad red shelf behind the glass. Headlamps, tail lamps and rear lip follow the new body; the upper nose sweeps back.
 - Trees: solid crown cores now use a dense tileable foliage texture instead of smeared patches of the cut-out leaf atlas.
 - Iteration 21 verified on Pi real display (9f29123): 3734 frames in 125.0 s (29.9 fps), 0 GL errors, 3730 flips over 7478 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 22 checkpoint
+- Model X: door shut lines follow the curved body; slimmer door handles; larger low-profile alloy wheels; stronger sky reflections and subtle divisions in the panoramic glass. The high brake light now sits on the rear lip instead of appearing as a pale strip on the glass.
+- Cottages: softer lime-rendered walls, finer and less deeply cracked stonework, and calmer brick and timber surfaces. Bridge masonry uses the same softer stone.
+- Iteration 22 verified on Pi real display (6def9db): 3728 frames in 125.0 s (29.8 fps), 0 GL errors, 3724 flips over 7469 vblanks (0 busy retries, 0 dropped). Ready in 1.23 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
