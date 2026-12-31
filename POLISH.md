@@ -155,3 +155,7 @@ Findings:
 - Rebuilt cockpit dashboard and pillars, cleared the pale side-glass panels, fixed the navigation route and made the steering rim continuous.
 - Replaced quadratic car-normal smoothing with spatial hashing.
 - Iteration 12 verified on Pi real display: 3720 frames in 125.0 s (29.8 fps), 0 GL errors, 3716 flips over 7450 vblanks (0 busy retries, 0 dropped). Ready in 1.10 s, previously 6.00 s. Audio reported a sound-server stall at exit, with 0 write errors. Exited 0 to tty1; cage untouched.
+
+### Iteration 13 checkpoint
+- Fixed exterior views: the widened first-person dashboard and pillars introduced in iteration 12 protruded through the Model X body. The Model X interior is now drawn only for the cockpit camera.
+- Trees: reduced solid canopy cores and distributed smaller, mostly tangential leaf sprays over the crown, replacing the spiky silhouette.

@@ -9,19 +9,28 @@ static void canopy_cards(vec3 c, float rx, float ry, float rz, int n, int tile, 
     int sl = BR.layer, sm = BR.mat; BR.layer = L_TREELEAF; BR.mat = M_CARD;
     for (int i = 0; i < n; i++) {
         uint32_t h = ihash(i, seed, 400);
-        float u = (h & 1023) / 1023.f * TAU, v = acosf(1 - 2 * ((h >> 10) & 1023) / 1023.f);
-        vec3 d = v3(sinf(v) * cosf(u), cosf(v), sinf(v) * sinf(u));
-        if (d.y < -0.6f) d.y = -0.6f;
-        vec3 p = v3(c.x + d.x * rx * 1.12f, c.y + d.y * ry * 1.12f, c.z + d.z * rz * 1.12f);
-        float s = size * (0.8f + ((h >> 20) & 255) / 255.f * 0.5f);
-        vec3 up = v3_scale(v3_norm(v3_add(d, v3(0, 0.9f, 0))), s);
-        vec3 sd = v3_scale(v3_norm(v3_cross(d, v3(0.3f, 1, 0.2f))), s);
-        float k = 0.75f + 0.45f * (d.y * 0.5f + 0.5f);
-        BR.col = v3_scale(col, k);
-        BR.wind = 0.6f;
-        card(v3_sub(p, v3_scale(up, 0.45f)), up, sd, tile, d);
+        /* evenly distributed sprays avoid bare patches and dense knots */
+        float u = TAU * (i * 0.618034f + (seed & 255) / 255.f);
+        float yy = 1.0f - 1.65f * ((i + .5f) / n);
+        float rr = sqrtf(fmaxf(0,1-yy*yy));
+        vec3 d = v3(cosf(u)*rr, yy, sinf(u)*rr);
+        float depth = .88f + .25f * ((h >> 10) & 1023) / 1023.f;
+        vec3 p = v3(c.x + d.x * rx * depth, c.y + d.y * ry * depth, c.z + d.z * rz * depth);
+        float s = size * (.90f + ((h >> 20) & 255) / 255.f * .44f);
+        vec3 tangent=v3_norm(v3_cross(d,fabsf(d.y)>.94f?v3(1,0,0):v3(0,1,0)));
+        vec3 bit=v3_norm(v3_cross(d,tangent));
+        float ang=TAU*(h&1023)/1023.f;
+        vec3 t=v3_add(v3_scale(tangent,cosf(ang)),v3_scale(bit,sinf(ang)));
+        vec3 q=v3_norm(v3_cross(d,t));
+        /* mostly tangential leaf sprays, tilted slightly to give the crown depth */
+        vec3 up=v3_scale(v3_norm(v3_add(t,v3_scale(d,.28f))),s);
+        vec3 sd=v3_scale(q,s*1.12f);
+        float k=.78f+.38f*(d.y*.5f+.5f);
+        BR.col=v3_scale(col,k);
+        BR.wind=.6f;
+        card(v3_sub(p,v3_scale(up,.5f)),up,sd,tile,d);
     }
-    BR.layer = sl; BR.mat = sm; BR.wind = 0;
+    BR.layer=sl;BR.mat=sm;BR.wind=0;
 }
 static void build_tree(int type) {
     /* English hedgerow and parkland trees: a short stout bole that forks into limbs, carrying a crown of
@@ -89,7 +98,8 @@ static void build_tree(int type) {
             int la = lod == 0 ? 9 : 6, lo = lod == 0 ? 14 : 8;
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
             vec3 c = cc[k]; if (P.droop > 0) c.y -= r * 0.25f;
-            blob(c, r, ry, r, la, lo, 0.3f, seed + k);
+            float core = lod == 0 ? .73f : .76f;
+            blob(c, r * core, ry * core, r * core, la, lo, 0.18f, seed + k);
             cc[k] = c;
         }
         /* smooth foliage normals toward outward crown shell so canopies read as soft leafy domes, not faceted polygons */
@@ -105,8 +115,8 @@ static void build_tree(int type) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r * 1.42f, ry * 1.42f, r * 1.42f, type == T_THORN ? 28 : 46, P.tile, type == T_THORN ? 1.45f : 2.15f, P.leaf, seed * 31 + k);
-            else canopy_cards(cc[k], r, ry, r, 4, P.tile, 2.6f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 36 : 54, P.tile, (type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f, P.leaf, seed * 31 + k);
+            else canopy_cards(cc[k], r, ry, r, 12, P.tile, r * 1.05f, P.leaf, seed * 31 + k);
         }
     }
     TT[type].h = P.cy + P.ry * 1.1f;
