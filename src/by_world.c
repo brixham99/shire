@@ -271,7 +271,7 @@ static void gen_road(redge *e, int i, int j, int dir) {
     }
     e->grass_mid = e->type == 1 && ihf(i, j, 85 + dir) < 0.55f;
     e->poles = ihf(i, j, 87 + dir) < 0.45f ? (ihf(i, j, 88 + dir) < 0.5f ? 1 : -1) : 0;
-    e->hedge_h = e->type == 1 ? 1.35f + ihf(i, j, 89 + dir) * 0.85f : 1.05f + ihf(i, j, 89 + dir) * 0.45f;
+    e->hedge_h = e->type == 1 ? 1.22f + ihf(i, j, 89 + dir) * 0.78f : 0.95f + ihf(i, j, 89 + dir) * 0.42f;
     e->na = i * 65536 + j; e->nb = dir == 0 ? (i + 1) * 65536 + j : i * 65536 + j + 1;
 }
 

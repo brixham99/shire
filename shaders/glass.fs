@@ -19,10 +19,11 @@ void main() {
     float aOut = 0.992;   /* near-opaque glossy black privacy glass */
     float aIn  = clamp(0.30 + fr * 0.42, 0.0, 0.82) * uMode.y;
     float a = mix(aIn, aOut, ext);
-    if (ext < 0.5) {   /* panoramic roof: tint fades in toward the top of the windscreen */
-        float top = smoothstep(0.42, 0.98, gl_FragCoord.y / max(uRes.z, 1.0));
-        col = mix(col, vec3(0.010, 0.016, 0.024), top * 0.92);
-        a = mix(a, 0.78, top * 0.88);
+    if (ext < 0.5) {
+        /* Clear interior glazing; only a gentle tint at the upper edge of the panoramic roof. */
+        float top = smoothstep(0.72, 1.0, gl_FragCoord.y / max(uRes.z, 1.0));
+        col = vec3(0.010, 0.016, 0.024);
+        a = 0.018 + 0.20 * top;
     }
     oC = vec4(fogApply(col, vP, V) * a, a);
 }

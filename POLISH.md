@@ -144,3 +144,13 @@ Findings:
 - Further changes in b4c923f: longer Model X bonnet and smoother roof arc, dividing B/C pillars removed so the side glass is one continuous window, interior A-pillars pulled inside the body (they had been drawing as stray rods outside it), wider headlights, more continuous rear light bar, lumpier and rounder hedge tops.
 - Real-display autopilot in ~/shire-polish-test: 8799 frames in 295.1 s (29.8 fps), 0 GL errors, 8795 flips over 17693 vblanks (0 busy retries, 0 dropped). Exited status 0, returned to tty1, cage untouched.
 - Still open: nose a little tall and blunt, rear side glass rounded rather than tapering to a point, tailgate boxy, pale streak on the windscreen, cockpit has two thin black lines, trees still lumpy.
+
+### 01:30 UK — resumed
+- Local main and origin/main: `b7d50ff`. All 67 tracked files in installed `~/shire` match that commit (git blob hash comparison). Pi active console tty1, cage running (pid 38155), no Shire process left on tty7.
+- Uncommitted iteration 12: smoother nose and visible white front plate, but the nose is now too low and the windscreen too long, giving a sports-car silhouette. Correcting SUV proportions before shipping.
+
+### 01:34 UK — iteration 12 checkpoint
+- Rebuilt Model X proportions: higher, shorter bonnet, broad rounded nose, tall cabin, arched panoramic glass roof and smoothly clipped side windows.
+- Headlights, tail lamps, intakes and both UK plates now follow the fascias; removed the floating front plate.
+- Rebuilt cockpit dashboard and pillars, cleared the pale side-glass panels, fixed the navigation route and made the steering rim continuous.
+- Replaced quadratic car-normal smoothing with spatial hashing.
