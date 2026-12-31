@@ -632,6 +632,40 @@ static float mx_surface(const mesh *m,int axis,float sign,float a,float b,float 
     }
     return best;
 }
+/* Flat cabin graphics in the nominal driver's view. */
+static void mx_cabin_rect(float x0,float y0,float x1,float y1,float depth,vec3 col,int screen) {
+    BR.layer=0;BR.mat=screen?M_LAMP:M_OPAQUE;BR.emis=screen?LAMP_SCREEN/255.f:0;BR.col=col;
+    mx_double_quad(mx_cabin(x0,y0,depth),mx_cabin(x1,y0,depth),mx_cabin(x1,y1,depth),mx_cabin(x0,y1,depth));
+}
+static vec3 mx_round_pt(float cx,float cy,float hw,float hh,float rad,float depth,int k,int n) {
+    float a=TAU*k/n,c=cosf(a),s=sinf(a);
+    /* rounded rectangle: corners use circular arcs */
+    int corner=(int)floorf(a/(PI*.5f))%4;
+    float ca[4]={1,-1,-1,1},sa[4]={1,1,-1,-1};
+    float x=cx+ca[corner]*(hw-rad*.5625f)+c*rad*.5625f;
+    float y=cy+sa[corner]*(hh-rad)+s*rad;
+    return mx_cabin(x,y,depth);
+}
+static void mx_cabin_round(float cx,float cy,float hw,float hh,float rad,float depth,vec3 col,int screen) {
+    BR.layer=0;BR.mat=screen?M_LAMP:M_OPAQUE;BR.emis=screen?LAMP_SCREEN/255.f:0;BR.col=col;
+    const int N=48;
+    vec3 center=mx_cabin(cx,cy,depth);
+    for(int k=0;k<N;k++) {
+        vec3 a=mx_round_pt(cx,cy,hw,hh,rad,depth,k,N);
+        vec3 b=mx_round_pt(cx,cy,hw,hh,rad,depth,k+1,N);
+        vec3 n=v3(0,0,-1),m=v3(0,0,1);
+        tri_n(center,a,b,n,n,n,0,0,0,0,0,0);
+        tri_n(center,b,a,m,m,m,0,0,0,0,0,0);
+    }
+}
+static void mx_cabin_line(float x0,float y0,float x1,float y1,float width,float depth,vec3 col,int screen) {
+    float dx=(x1-x0)*1.777f,dy=y1-y0,l=sqrtf(dx*dx+dy*dy)+1e-6f;
+    float ox=-dy/l*width/1.777f,oy=dx/l*width;
+    BR.layer=0;BR.mat=screen?M_LAMP:M_OPAQUE;BR.emis=screen?LAMP_SCREEN/255.f:0;BR.col=col;
+    mx_double_quad(mx_cabin(x0-ox,y0-oy,depth),mx_cabin(x1-ox,y1-oy,depth),
+                   mx_cabin(x1+ox,y1+oy,depth),mx_cabin(x0+ox,y0+oy,depth));
+}
+
 static void build_modelx(void) {
     vmodel *vm = &VM[VT_MODELX];
     vm->len = 5.04f; vm->wid = 2.00f; vm->hgt = 1.70f; vm->wheelbase = 2.965f; vm->track = 1.76f; vm->wheel_r = 0.405f;
@@ -791,6 +825,18 @@ static void build_modelx(void) {
                            mx_cabin(x1,y1+c1*f1,rows[r+1][1]),mx_cabin(x0,y1+c0*f1,rows[r+1][1]));
         }
     }
+    BR.emis=0;
+    for(int k=0;k<64;k++) {
+        float x0=-.6f+2.2f*k/64.f,x1=-.6f+2.2f*(k+1)/64.f;
+        float c0=.012f*cosf((x0-.5f)*PI*1.5f),c1=.012f*cosf((x1-.5f)*PI*1.5f);
+        mx_cabin_line(x0,.867f+c0,x1,.867f+c1,.0018f,.895f,v3(.025f,.026f,.028f),0);
+        for(int j=0;j<3;j++) {
+            float g0=.884f+j*.014f+.002f*sinf(x0*17.f+j*2.f);
+            float g1=.884f+j*.014f+.002f*sinf(x1*17.f+j*2.f);
+            mx_cabin_line(x0,g0+c0,x1,g1+c1,.0011f,.896f,v3(.24f+.025f*j,.143f+.014f*j,.078f),0);
+        }
+        mx_cabin_line(x0,.939f+c0,x1,.939f+c1,.0018f,.895f,v3(.12f,.115f,.11f),0);
+    }
     /* slim panoramic roof header and rear-view mirror mount */
     BR.col=v3(.055f,.056f,.060f);
     mx_double_quad(mx_cabin(-.6f,-.3f,.75f),mx_cabin(1.6f,-.3f,.75f),
@@ -838,21 +884,21 @@ static void build_modelx(void) {
         BR.emis=0;
         lamp_quad(v3_add(c, v3_scale(n, 0.013f)), 0.009f, 0.009f, n, LAMP_SCREEN, v3(0.18f, 0.55f, 1.0f));
         lamp_quad(v3_add(v3_add(c, v3_scale(n, 0.010f)), v3_scale(uy, 0.068f)), 0.150f, 0.010f, n, LAMP_SCREEN, v3(0.06f, 0.06f, 0.07f));
-        /* small instrument display behind the steering wheel */
-        BR.layer=0;BR.mat=M_OPAQUE;BR.col=v3(.018f,.019f,.022f);
-        mx_double_quad(mx_cabin(.435f,.772f,.82f),mx_cabin(.585f,.772f,.82f),
-                       mx_cabin(.585f,.855f,.82f),mx_cabin(.435f,.855f,.82f));
-        BR.mat=M_LAMP;BR.emis=LAMP_SCREEN/255.f;
-        for(int k=0;k<9;k++) {
-            float l=.449f+k*.014f;
-            BR.col=k<6?v3(.35f,.60f,.72f):v3(.16f,.20f,.23f);
-            mx_double_quad(mx_cabin(l,.835f,.815f),mx_cabin(l+.009f,.835f,.815f),
-                           mx_cabin(l+.009f,.842f,.815f),mx_cabin(l,.842f,.815f));
+        /* instrument display rises into view through the upper steering wheel */
+        mx_cabin_round(.507f,.790f,.073f,.043f,.012f,.82f,v3(.018f,.019f,.022f),0);
+        mx_cabin_round(.507f,.790f,.069f,.037f,.009f,.816f,v3(.035f,.052f,.065f),1);
+        for(int k=0;k<14;k++) {
+            float a0=PI*(1.10f+.80f*k/14.f),a1=PI*(1.10f+.80f*(k+.65f)/14.f);
+            mx_cabin_line(.481f+cosf(a0)*.030f,.802f+sinf(a0)*.043f,
+                          .481f+cosf(a1)*.030f,.802f+sinf(a1)*.043f,.0035f,.812f,
+                          k<8?v3(.32f,.65f,.77f):v3(.20f,.27f,.31f),1);
         }
-        BR.col=v3(.70f,.72f,.73f);
-        mx_double_quad(mx_cabin(.480f,.794f,.815f),mx_cabin(.538f,.794f,.815f),
-                       mx_cabin(.538f,.805f,.815f),mx_cabin(.480f,.805f,.815f));
+        mx_cabin_line(.548f,.758f,.530f,.823f,.003f,.812f,v3(.55f,.61f,.64f),1);
+        mx_cabin_line(.526f,.758f,.514f,.823f,.003f,.812f,v3(.55f,.61f,.64f),1);
+        mx_cabin_round(.531f,.793f,.0045f,.010f,.003f,.810f,v3(.80f,.20f,.15f),1);
+        mx_cabin_rect(.474f,.798f,.488f,.802f,.811f,v3(.75f,.79f,.80f),1);
         BR.emis=0;BR.mat=M_OPAQUE;
+
         /* compact rounded-rectangular rear-view mirror near the top of the view */
         BR.mat=M_OPAQUE;BR.col=v3(.025f,.026f,.029f);
         mx_double_quad(mx_cabin(.260f,-.1f,.68f),mx_cabin(.294f,-.1f,.68f),
@@ -875,7 +921,19 @@ static void build_modelx(void) {
                 tri_n(center,p1,p0,back,back,back,0,0,0,0,0,0);
             }
         }
-        BR.mat=M_OPAQUE;
+        for(int k=0;k<24;k++) {
+            float y0=.073f+k*.044f/24.f,y1=.073f+(k+1)*.044f/24.f;
+            float mid=(y0+y1)*.5f;
+            float edge=fabsf((mid-.095f)/.022f);
+            float inset=.057f*(1.f-powf(fmaxf(0,1.f-powf(edge,5.f)),.2f));
+            vec3 col;
+            if(mid<.093f)col=v3_lerp(v3(.16f,.20f,.23f),v3(.24f,.27f,.26f),(mid-.073f)/.020f);
+            else if(mid<.100f)col=v3(.075f,.11f,.07f);
+            else col=v3_lerp(v3(.13f,.15f,.10f),v3(.075f,.085f,.07f),(mid-.100f)/.017f);
+            mx_cabin_rect(.277f-.057f+inset,y0,.277f+.057f-inset,y1,.637f,col,1);
+        }
+        mx_cabin_line(.274f,.099f,.282f,.116f,.004f,.635f,v3(.20f,.20f,.18f),1);
+        BR.emis=0;BR.mat=M_OPAQUE;
     }
     /* seats (dark charcoal vegan leather) */
     for (int s = -1; s <= 1; s += 2) {
