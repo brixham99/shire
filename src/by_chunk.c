@@ -499,8 +499,9 @@ static void cottage(const house *h, int lod) {
             for(int j=0;j<2;j++) {
                 uint32_t hhsh=ihash(q,k*17+j,151);
                 float xx=x+(j-.5f)*.60f,zz=D+.52f+((hhsh&255)/255.f)*.18f;
-                BR.layer=L_HEDGE;BR.col=v3(.64f,.78f,.48f);
-                blob(v3(xx,.24f,zz),.39f,.38f,.30f,3,5,.18f,hhsh);
+                BR.layer=L_HEDGE;BR.mat=M_FOLIAGE;BR.col=v3(1.0f,1.0f,.85f);
+                blob(v3(xx,.25f,zz),.44f,.43f,.36f,4,7,.10f,hhsh%97);
+                BR.mat=M_OPAQUE;
                 BR.layer=0;
                 BR.col=((q>>3)&1)?v3(.65f,.19f,.20f):v3(.72f,.64f,.39f);
                 for(int f=0;f<2;f++) {
@@ -510,6 +511,38 @@ static void cottage(const house *h, int lod) {
                 vec3 n=v3(0,.7f,.714f);
                 vec3 p0=v3(fx-.08f,fy,fz+.08f),p1=v3(fx+.08f,fy,fz+.08f),p2=v3(fx+.08f,fy+.04f,fz-.08f),p3=v3(fx-.08f,fy+.04f,fz-.08f);
                 tri_n(p0,p1,p2,n,n,n,0,0,1,0,1,1);tri_n(p0,p2,p3,n,n,n,0,0,1,1,0,1);
+                }
+            }
+        }
+    }
+    if(!lod) {
+        /* side and attic windows break up the plain gable walls */
+        for(int side=-1;side<=1;side+=2) {
+            int floors=E>4?2:1;
+            for(int fl=0;fl<=floors;fl++) {
+                int attic=fl==floors;
+                float cy=attic?E+rh*.36f:(fl?E-1.55f:1.45f);
+                float hw=attic?.25f:.38f,hh=attic?.28f:.48f;
+                for(int layer=0;layer<4;layer++) {
+                    float x=side*(W+.018f+layer*.009f);
+                    float z0=-hw,z1=hw,y0=cy-hh,y1=cy+hh;
+                    BR.layer=0;BR.mat=M_OPAQUE;BR.col=v3(.85f,.83f,.75f);
+                    if(layer==1) {
+                        z0+=.075f;z1-=.075f;y0+=.075f;y1-=.075f;
+                        BR.col=v3(.045f,.055f,.06f);BR.mat=M_WINDOW;
+                        BR.emis=((q>>(side+3))&3)==0?1.f:0.f;
+                    } else if(layer==2) {z0=-.025f;z1=.025f;y0+=.07f;y1-=.07f;}
+                    else if(layer==3) {y0=cy-.025f;y1=cy+.025f;x+=side*.004f;}
+                    vec3 a=v3(x,y0,z0),b=v3(x,y0,z1),c=v3(x,y1,z1),d=v3(x,y1,z0);
+                    vec3 n=v3((float)side,0,0);
+                    if(side<0){tri_n(a,b,c,n,n,n,0,0,1,0,1,1);tri_n(a,c,d,n,n,n,0,0,1,1,0,1);}
+                    else{tri_n(a,c,b,n,n,n,0,0,1,1,1,0);tri_n(a,d,c,n,n,n,0,0,0,1,1,1);}
+                    BR.emis=0;
+                }
+                if(!attic) {
+                    BR.layer=L_STONE;BR.mat=M_OPAQUE;BR.col=v3(.76f,.73f,.65f);
+                    float xa=side>0?W: -W-.14f,xb=side>0?W+.14f:-W;
+                    box(v3(xa,cy-hh-.09f,-hw-.10f),v3(xb,cy-hh,hw+.10f));
                 }
             }
         }
@@ -785,7 +818,18 @@ static void build_chunk(chunk *c) {
             rside rs = roadside(rr.e, rr.lat > 0 ? 1 : -1, rr.s);
             if (rs.kind == B_HEDGE || rs.kind == B_WALL) { float hd = fabsf(road_edge_dist(&rr) - rs.verge - 0.9f); ao = expf(-hd * hd * 0.25f) * (rs.kind == B_HEDGE ? 1 : 0.6f); }
         }
-        if (near_village(&H, x, z, 110)) t->a[2] = 255;
+        float garden=0;
+        for(int k=0;k<nh;k++) {
+            double dx=x-hs[k].x,dz=z-hs[k].z;
+            if(fabs(dx)>16||fabs(dz)>16)continue;
+            float c=cosf(hs[k].yaw),sn=sinf(hs[k].yaw);
+            float lx=(float)(dx*c-dz*sn),lz=(float)(dx*sn+dz*c);
+            float ex=fabsf(lx)-(hs[k].w*.5f+1.8f);
+            float ez=lz>0?lz-(hs[k].d*.5f+6.0f):-lz-(hs[k].d*.5f+3.5f);
+            float e=fmaxf(ex,ez);
+            garden=fmaxf(garden,1-smoothstepf(-1.5f,2.5f,e));
+        }
+        t->a[2]=(uint8_t)(garden*255+.5f);
         t->a[3] = (uint8_t)(ao * 255);
         c->lo[1] = fminf(c->lo[1], h); c->hi[1] = fmaxf(c->hi[1], h);
     }

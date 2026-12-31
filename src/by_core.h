@@ -143,8 +143,8 @@ static void blob(vec3 c, float rx, float ry, float rz, int la, int lo, float lum
     for (int i = 0; i < la; i++) for (int j = 0; j < lo; j++) {
         int a = i * (lo + 1) + j, b = a + 1, cc = a + lo + 1, d = cc + 1;
         float u0 = (float)j / lo, u1 = (float)(j + 1) / lo, v0 = (float)i / la, v1 = (float)(i + 1) / la;
-        tri_n(P[a], P[cc], P[d], N[a], N[cc], N[d], u0, v0, u0, v1, u1, v1);
-        tri_n(P[a], P[d], P[b], N[a], N[d], N[b], u0, v0, u1, v1, u1, v0);
+        tri_n(P[a], P[d], P[cc], N[a], N[d], N[cc], u0, v0, u1, v1, u0, v1);
+        tri_n(P[a], P[b], P[d], N[a], N[b], N[d], u0, v0, u1, v0, u1, v1);
     }
     free(P); free(N);
 }

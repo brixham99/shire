@@ -184,3 +184,10 @@ Findings:
 - Added mirrors, door details and clearer lights; raised the hatchback nose.
 - Not yet verified on the Pi.
 - Iteration 16 verified on Pi real display (ce032c5, 02:10 UK): 3741 frames in 125.0 s (29.9 fps), 0 GL errors, 3737 flips over 7488 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 17 checkpoint
+- Village cottages now stand in grassy gardens rather than directly among crop fields.
+- Added cottage side windows, attic windows and stone sills.
+- Fixed ellipsoid face winding: garden shrubs and other ellipsoid details were inside-out. Shrubs are now closed and fuller.
+- Faded distant crop rows to reduce shimmering.
+- Not yet verified on the Pi.

@@ -45,7 +45,8 @@ void main() {
     else if (type == 2 || type == 3 || type == 7) {
         vec4 wt = texture(tAlb, vec3(ruv / vec2(3.0, 3.0), 12.0)); vec4 wd = texture(tDet, vec3(ruv / 3.0, 12.0));
         vec3 crop = type == 2 ? wt.rgb : type == 3 ? wt.rgb * vec3(0.95, 1.02, 0.85) : wt.rgb * vec3(0.85, 0.78, 0.65);
-        float rows = 0.5 + 0.5 * sin(ruv.y * 6.2832 / 0.9);
+        float rowPhase = ruv.y * 6.2832 / 0.9;
+        float rows = 0.5 + 0.5 * sin(rowPhase) * (1.0 - smoothstep(1.0, 3.5, fwidth(rowPhase)));
         alb = crop * (0.82 + 0.18 * rows); nrm = wd.rg; rough = 0.9;
         /* tramlines */
         float tl = abs(fract(ruv.y / 24.0) - 0.5) * 24.0;
@@ -61,6 +62,14 @@ void main() {
     /* a strip of rough grass along every field boundary (the hedges stand on it) */
     float eb = smoothstep(4.0, 1.0, edge);
     alb = mix(alb, grass * vec3(0.9, 0.95, 0.75), eb * (type == 6 ? 0.0 : 1.0));
+    /* grassy cottage gardens replace crop rows around houses */
+    float garden = vA.z;
+    if (garden > 0.001) {
+        float gm = smoothstep(0.05, 0.85, garden + (nz2 - 0.5) * 0.15);
+        alb = mix(alb, grass * vec3(0.91, 1.02, 0.73), gm);
+        nrm = mix(nrm, gd.rg, gm);
+        rough = mix(rough, 0.88, gm);
+    }
     /* road verges, yards and water margins */
     float rdist = vA.x * 25.5;
     float verge = smoothstep(4.0, 1.0, rdist);
