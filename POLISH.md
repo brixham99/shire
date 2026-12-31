@@ -176,3 +176,10 @@ Findings:
 - Headlights: broader pool with reduced intensity on nearby verges and hedges.
 - Not yet verified on the Pi.
 - Iteration 15 verified on Pi real display (6222f5e): 3714 frames in 125.0 s (29.7 fps), 0 GL errors, 3710 flips over 7437 vblanks (0 busy retries, 0 dropped). Ready in 1.28 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 16 checkpoint
+- Rebuilt the van, tractor bonnet and 4x4 with rounded bodies; van and 4x4 have cut wheel arches.
+- Restored missing traffic windows caused by reversed face winding.
+- Tractor wheel rims are yellow again, with curved front and rear mudguards.
+- Added mirrors, door details and clearer lights; raised the hatchback nose.
+- Not yet verified on the Pi.
