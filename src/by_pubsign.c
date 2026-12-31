@@ -3,6 +3,7 @@ typedef struct {
     float cx, top, z, depth;
     float ax, ay, as;
     int art;
+    int lod;
 } pubsign_state;
 static __thread pubsign_state PS;
 
@@ -76,6 +77,7 @@ static void ps_poly(vec3 c, const float *p, int n) { ps_paint(c); ps_ear(p, n); 
 static void ps_ell(vec3 c, float x, float y, float rx, float ry, float ang) {
     ps_paint(c);
     int n = (rx + ry) > 35 ? 16 : (rx + ry) > 10 ? 10 : 6;
+    if (PS.lod) n = (rx + ry) > 35 ? 8 : 5;
     float p[34], ca = cosf(ang), sa = sinf(ang);
     p[0] = x; p[1] = y;
     for (int i = 0; i < n; i++) {
@@ -96,7 +98,7 @@ static void ps_line(vec3 c, float x0, float y0, float x1, float y1, float w) {
 }
 static void ps_curve(vec3 c, float w0, float w1, float x0,float y0,float x1,float y1,float x2,float y2,float x3,float y3) {
     ps_paint(c);
-    const int n = 8;
+    const int n = PS.lod ? 3 : 6;
     float px=x0, py=y0;
     for (int i=1;i<=n;i++) {
         float t=(float)i/n, u=1-t, s=(float)(i-1)/n;
@@ -114,7 +116,7 @@ static void ps_curve(vec3 c, float w0, float w1, float x0,float y0,float x1,floa
 }
 static void ps_ring(vec3 c,float x,float y,float rx,float ry,float w,float a0,float a1) {
     ps_paint(c);
-    int n=12;
+    int n=PS.lod ? 6 : 12;
     for(int i=0;i<n;i++) {
         float a=lerpf(a0,a1,(float)i/n), b=lerpf(a0,a1,(float)(i+1)/n);
         ps_segment(x+cosf(a)*rx,y+sinf(a)*ry,x+cosf(b)*rx,y+sinf(b)*ry,w,w);
@@ -508,7 +510,7 @@ static void ps_iron(float x0,float y0,float x1,float y1,float r) {
 }
 static void ps_scroll(float x,float y,float r,float start,float dir) {
     float px=x+cosf(start)*r,py=y+sinf(start)*r;
-    const int n=12;
+    const int n=PS.lod ? 5 : 12;
     for(int i=1;i<=n;i++) {
         float t=(float)i/n, a=start+dir*t*TAU*1.15f, rr=r*(1-.82f*t);
         float xx=x+cosf(a)*rr, yy=y+sinf(a)*rr;
@@ -542,7 +544,7 @@ static void traditional_pub_sign(const landmark *L,int lod,float W,float D) {
     int wall=L->kind==2 && ((q>>18)&1);
     vec3 saved=BR.o;float cs=BR.c,ss=BR.s,yaw=atan2f(ss,cs);
     const float post=-1.38f;
-    PS.cx=0;PS.z=0;PS.top=3.84f;PS.art=0;
+    PS.cx=0;PS.z=0;PS.top=3.84f;PS.art=0;PS.lod=lod;
     if(wall) {
         /* projecting from the front corner of the inn, towards the road */
         vec3 anchor=xp(v3(-W+.22f,0,D));

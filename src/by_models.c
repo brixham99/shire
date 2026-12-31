@@ -436,7 +436,7 @@ static vec3 mx_loft_normal(const vec3 S[][12], const float *U, int ns, int i, fl
 }
 
 static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
-    enum { MAXNS = 112, NP = 12 };
+    enum { MAXNS = 96, NP = 12 };
     const int NS = cp->pano_roof ? MAXNS : 80;
     vec3 S[MAXNS + 1][NP]; float U[MAXNS + 1];
     for (int i = 0; i <= NS; i++) {

@@ -313,3 +313,7 @@ Findings:
 
 ### $(date '+%Y-%m-%d %H:%M GMT') — Pub sign night colour
 - Softened night illumination on pub signs to preserve painted colours, and fitted the bottom lettering more comfortably inside its band.
+
+### $(date '+%Y-%m-%d %H:%M GMT') — Performance adjustment
+- Pi real-display test of 1550f27 averaged 26.9 fps over 125 s, 0 GL errors. A 45 s comparison with the previous 3078ab5 binary averaged 28.4 fps.
+- Reduced Model X to 96 longitudinal sections, retaining denser sampling at the ends. Simplified pub sign curves and distant signs, and replaced the iterative edge-search antialiasing with a cheaper directional filter.
