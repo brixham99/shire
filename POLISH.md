@@ -198,3 +198,4 @@ Findings:
 - Trees: fuller solid crown cores and smaller, denser leaf sprays, so nearby crowns read as foliage rather than flat shards. Distant crowns use more overlapping, uneven masses.
 - Cockpit: one continuous curved dashboard with a walnut band, slimmer roof header and broader steering-wheel spokes.
 - Not yet verified on the Pi.
+- Iteration 18 verified on Pi real display (81fd193): 3742 frames in 125.0 s (29.9 fps), 0 GL errors, 3738 flips over 7487 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
