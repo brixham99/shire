@@ -220,3 +220,11 @@ Findings:
 - Model X: door shut lines follow the curved body; slimmer door handles; larger low-profile alloy wheels; stronger sky reflections and subtle divisions in the panoramic glass. The high brake light now sits on the rear lip instead of appearing as a pale strip on the glass.
 - Cottages: softer lime-rendered walls, finer and less deeply cracked stonework, and calmer brick and timber surfaces. Bridge masonry uses the same softer stone.
 - Iteration 22 verified on Pi real display (6def9db): 3728 frames in 125.0 s (29.8 fps), 0 GL errors, 3724 flips over 7469 vblanks (0 busy retries, 0 dropped). Ready in 1.23 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 23 checkpoint
+- Trees: neighbouring trees vary between cooler and warmer greens, with darker undersides to give crowns depth.
+- Roads: reduced harsh surface relief, softened repair patches and antialiased lane markings.
+- Fields: broad colour variation across crops and pasture; clouds have slightly more defined edges.
+- Number plates are illuminated at night, keeping the white front and yellow rear plates readable.
+- The first candidate used three blended tree-texture projections and lowered dynamic resolution; that change was removed.
+- Iteration 23 verified on Pi real display (d463de6): 3731 frames in 125.0 s (29.8 fps), 0 GL errors, 3727 flips over 7476 vblanks (0 busy retries, 0 dropped). Ready in 1.10 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
