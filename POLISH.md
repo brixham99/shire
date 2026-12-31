@@ -252,3 +252,7 @@ Findings:
 - The pale gap where the front bumper meets the wheel arch is closed with dark backing inside the arches and hidden panels behind the bumpers.
 - Compared with the reference side photo at matched wheelbase, the roof and glasshouse now sit close to the Model X profile.
 - Iteration 27 verified on Pi real display (9e5cfa7): 3726 frames in 125.0 s (29.8 fps), 0 GL errors, 3722 flips over 7465 vblanks (0 busy retries, 0 dropped). Ready in 1.46 s. Audio sound-server stall at exit repeated. Returned to tty1; cage untouched.
+
+### Iteration 28 checkpoint
+- Model X: removed the bonnet shut lines. The thin strips rasterised as rows of dark speckles across the bonnet, and widening or lifting them did not make them continuous. The bonnet is now clean in the front three-quarter view.
+- Widening the wheel-arch flares inward did not remove the remaining speckles along the arch lip, so that experiment was reverted.

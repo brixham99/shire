@@ -1105,20 +1105,7 @@ static void build_modelx(void) {
             prev0=a;prev1=b;
         }
     }
-    /* Bonnet shut lines tapering from the windscreen toward the nose. */
-    BR.m=&vm->body;br_reset();BR.layer=0;BR.mat=M_OPAQUE;BR.col=v3_scale(vm->paint,.32f);
-    for(int side=-1;side<=1;side+=2) {
-        vec3 p0={0},p1={0};int valid=0;
-        for(int i=0;i<=18;i++) {
-            float t=i/18.f;
-            float z=lerpf((.782f-.5f)*vm->len,(.975f-.5f)*vm->len,t);
-            float x=side*lerpf(.76f,.64f,t);
-            float ya=mx_top_y(&vm->body,x-.004f,z),yb=mx_top_y(&vm->body,x+.004f,z);
-            vec3 a=v3(x-.004f,ya+.005f,z),b=v3(x+.004f,yb+.005f,z);
-            if(valid&&ya>-50&&yb>-50)mx_double_quad(p0,p1,b,a);
-            p0=a;p1=b;valid=ya>-50&&yb>-50;
-        }
-    }
+    /* Bonnet shut lines omitted: the thin strips rasterised as dark speckles across the bonnet. */
     /* Fine tailgate outline around the rear number plate and lamps. */
     {
         const float pts[][2]={{.69f,1.105f},{.70f,.91f},{.62f,.65f},{.48f,.56f},{-.48f,.56f},{-.62f,.65f},{-.70f,.91f},{-.69f,1.105f}};
