@@ -228,3 +228,8 @@ Findings:
 - Number plates are illuminated at night, keeping the white front and yellow rear plates readable.
 - The first candidate used three blended tree-texture projections and lowered dynamic resolution; that change was removed.
 - Iteration 23 verified on Pi real display (d463de6): 3731 frames in 125.0 s (29.8 fps), 0 GL errors, 3727 flips over 7476 vblanks (0 busy retries, 0 dropped). Ready in 1.10 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 24 checkpoint
+- Cockpit: raised the instrument display so it is visible above the steering wheel, added a gauge and a simple road display.
+- Rear-view mirror now shows a subdued reflected landscape; walnut dashboard has fine grain and trim lines.
+- Iteration 24 verified on Pi real display (c1f96be): 3737 frames in 125.0 s (29.9 fps), 0 GL errors, 3733 flips over 7488 vblanks (0 busy retries, 0 dropped). Ready in 0.88 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
