@@ -322,3 +322,13 @@ Findings:
 - Installed 62c477b into ~/shire; binary sha256 13c31e065564389b225fefdb745ac6b0c4a912b944ab3abf94578d9085a4410f.
 - Real display: 3548 frames in 125.0 s (28.4 fps), 0 GL errors, 3544 flips over 7477 vblanks. Mostly around 30 fps, with a drop to 16.7 fps in a dense part of the route.
 - Same full route with previous 3078ab5: 3430 frames in 125.0 s (27.4 fps), 0 GL errors, minimum 16.1 fps in the same area. Returned to tty1; cage untouched.
+
+## 2026-12-31 — Dense-section distance LOD & culling (`9db6c52`, `6cba95d`)
+- **Diagnosis:** Replaying the 125 s `SH_SCENE=1` autopilot route showed the dip at t=108–120 s occurs entering a dense woodland where trees alone accounted for ~509k of ~700k triangles (including ~126k shadow-pass tree triangles and heavy alpha-discard leaf-card overdraw).
+- **Changes:**
+  - Added a 4th solid-only tree LOD (164 tris, zero leaf cards) for 120–280 m and the shadow pass; dropped redundant leaf-card draws in the shadow pass; slimmed tree LOD 0/1/2 geometry and card counts; moved `CARDS` alpha-discard before `tDet` fetch and trimmed redundant `tNoise`/`shadowAt` cost on distant leaf cards in `shaders/world.fs`.
+  - Simplified far-chunk (`lod > 0`) hedges (`NS = 4`, 6 m sampling), cottages, churches, and pubs, and culled small props (picnic benches, headstones, pub signs, fingerposts, hanging baskets, window mullions/sills) in LOD 1 chunks.
+  - Tightened far-chunk ring (`RING1` 7 → 6), shadow chunk/tree culling distances (125 m / 95 m), and hedge leaf-card draw distance (130 m).
+- **Pi 5 real-display verification (125 s, `SH_SCENE=1 SH_AUTO=1 SH_FPS=30 MGS_MUTE=1`):**
+  - Before (`62c477b`): **28.4 fps avg** (3,548 frames), **16.7 fps min**, 650k+ peak tris, 0 GL errors.
+  - After (`6cba95d`, installed `/home/zen/shire/bin/shire` SHA-256 `03fbc3e3ec8f43322b6acd7588dbb459c65c6756618e4be31633c062ed07cdf0`): **29.6 fps avg** (3,704 frames in 125.0 s), **28.3 fps steady-state min** across the dense woodland (one initial 14.8 fps cold-shader-compile window), 289k peak tris, 152–195 draws, **0 GL errors**, 0 dropped flips.
