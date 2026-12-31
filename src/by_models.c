@@ -1099,8 +1099,8 @@ static void build_modelx(void) {
             float u=seam==0?.313f:seam==1?.455f:.698f;
             float z=(u-.5f)*vm->len;
             float y=lerpf(.34f,pw_lerp(belt,10,u)-.018f,t);
-            float x=mx_surface(&vm->body,0,(float)side,y,z,side*mx_side_x(wid,belt,u,y))+side*.006f;
-            vec3 a=v3(x,y,z-.004f),b=v3(x,y,z+.004f);
+            float x=mx_surface(&vm->body,0,(float)side,y,z,side*mx_side_x(wid,belt,u,y))+side*.012f;
+            vec3 a=v3(x,y,z-.009f),b=v3(x,y,z+.009f);
             if(i)mx_double_quad(prev0,prev1,b,a);
             prev0=a;prev1=b;
         }

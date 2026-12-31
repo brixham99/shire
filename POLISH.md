@@ -257,3 +257,6 @@ Findings:
 - Model X: removed the bonnet shut lines. The thin strips rasterised as rows of dark speckles across the bonnet, and widening or lifting them did not make them continuous. The bonnet is now clean in the front three-quarter view.
 - Widening the wheel-arch flares inward did not remove the remaining speckles along the arch lip, so that experiment was reverted.
 - Iteration 28 verified on Pi real display (966a756): 3731 frames in 125.0 s (29.8 fps), 0 GL errors, 3727 flips over 7489 vblanks (0 busy retries, 0 dropped). Ready in 1.16 s. Audio sound-server stall at exit repeated. Returned to tty1; cage untouched.
+
+### Iteration 29 checkpoint
+- Model X: door shut lines are slightly wider and sit a little further off the flank, so they read as continuous panel gaps instead of broken dashes.
