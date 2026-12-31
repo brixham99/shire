@@ -22,21 +22,6 @@ void main() {
 #endif
 #endif
     vec4 a = texture(tAlb, vec3(uv, float(layer)));
-#ifdef TREE
-#ifndef CARDS
-    if (mat == 1 && dist < 100.0) {
-        /* Blend foliage projections across curved crowns to hide straight seams. */
-        vec3 tn = normalize(vN);
-        vec3 tw = tn * tn; tw *= tw; tw *= tw;
-        tw /= max(tw.x + tw.y + tw.z, 0.0001);
-        vec3 tp = (vP + vec3(uOrg.x, 0.0, uOrg.y)) / 2.6;
-        vec4 blended = texture(tAlb, vec3(tp.zy, 6.0)) * tw.x
-                     + texture(tAlb, vec3(tp.xz + vec2(0.31, 0.17), 6.0)) * tw.y
-                     + texture(tAlb, vec3(tp.xy + vec2(0.63, 0.41), 6.0)) * tw.z;
-        a = mix(blended, a, smoothstep(75.0, 100.0, dist));
-    }
-#endif
-#endif
     vec4 d = texture(tDet, vec3(uv, float(layer)));
 #ifdef TREE
     {   /* trees: a lean foliage path (they are drawn in their thousands, with plenty of overdraw) */
