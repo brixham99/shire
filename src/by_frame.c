@@ -208,37 +208,44 @@ static void kv(mesh *m, vec3 p, vec3 n, vec3 c) {
 static void ktri(mesh *m, vec3 a, vec3 b, vec3 c, vec3 col) {
     vec3 n = v3_norm(v3_cross(v3_sub(b, a), v3_sub(c, a)));
     kv(m, a, n, col); kv(m, b, n, col); kv(m, c, n, col);
-    kv(m, a, n, col); kv(m, c, n, col); kv(m, b, n, col);
 }
 static void kite_build(mesh *m, float t, float phase) {
-    vec3 body = v3(0.62f, 0.28f, 0.12f), wing = v3(0.55f, 0.24f, 0.11f), dark = v3(0.18f, 0.08f, 0.05f);
-    vec3 pale = v3(0.88f, 0.80f, 0.66f), tailc = v3(0.72f, 0.34f, 0.15f);
-    float flap = sinf(t * 1.3f + phase) * 0.06f;
+    vec3 body = v3(0.66f, 0.30f, 0.13f), wing = v3(0.58f, 0.25f, 0.11f), dark = v3(0.16f, 0.07f, 0.04f);
+    vec3 pale = v3(0.93f, 0.86f, 0.70f), tailc = v3(0.74f, 0.33f, 0.14f), head = v3(0.78f, 0.72f, 0.60f);
+    float flap = sinf(t * 1.1f + phase) * 0.05f;
     float twist = sinf(t * 0.55f + phase * 1.7f);
-    twist = twist > 0.62f ? (twist - 0.62f) / 0.38f : 0;
-    ktri(m, v3(0, 0.06f, 0.62f), v3(-0.13f, 0, -0.38f), v3(0.13f, 0, -0.38f), body);
-    ktri(m, v3(0, -0.05f, 0.62f), v3(0.11f, 0, -0.32f), v3(-0.11f, 0, -0.32f), body);
+    twist = twist > 0.55f ? (twist - 0.55f) / 0.45f : 0;
+    /* body and pale head, nose at +z */
+    ktri(m, v3(0, 0.05f, 0.78f), v3(-0.16f, 0.0f, 0.28f), v3(0.16f, 0.0f, 0.28f), head);
+    ktri(m, v3(0, 0.04f, 0.34f), v3(-0.18f, 0.0f, -0.42f), v3(0.18f, 0.0f, -0.42f), body);
+    ktri(m, v3(-0.16f, -0.04f, 0.30f), v3(0.0f, -0.06f, 0.72f), v3(0.16f, -0.04f, 0.30f), body);
     for (int s = -1; s <= 1; s += 2) {
         float sx = (float)s;
-        vec3 rootF = v3(sx * 0.10f, 0.02f, 0.30f), rootB = v3(sx * 0.10f, 0.0f, -0.24f);
-        vec3 midF = v3(sx * 1.25f, 0.12f + flap, 0.00f), midB = v3(sx * 1.12f, 0.07f + flap, -0.46f);
-        vec3 tipF = v3(sx * 2.35f, 0.26f + flap * 1.6f, -0.34f), tipB = v3(sx * 2.10f, 0.18f + flap * 1.6f, -0.82f);
+        /* long angled wings: leading edge swept back, broad inner wing, narrower hand */
+        vec3 rootF = v3(sx * 0.12f, 0.02f, 0.34f), rootB = v3(sx * 0.14f, 0.00f, -0.34f);
+        vec3 midF  = v3(sx * 1.15f, 0.10f + flap, 0.02f), midB = v3(sx * 1.05f, 0.06f + flap, -0.62f);
+        vec3 tipF  = v3(sx * 2.55f, 0.22f + flap * 1.5f, -0.55f), tipB = v3(sx * 2.28f, 0.16f + flap * 1.5f, -1.05f);
+        vec3 finger = v3(sx * 2.72f, 0.20f + flap * 1.5f, -0.86f);
         ktri(m, rootF, midF, midB, wing); ktri(m, rootF, midB, rootB, wing);
         ktri(m, midF, tipF, tipB, wing); ktri(m, midF, tipB, midB, wing);
-        vec3 p0 = v3_lerp(midF, tipF, 0.42f), p1 = v3_lerp(midB, tipB, 0.40f);
-        vec3 p2 = v3_lerp(midF, tipF, 0.76f), p3 = v3_lerp(midB, tipB, 0.72f);
-        p0.y += 0.012f; p1.y += 0.012f; p2.y += 0.012f; p3.y += 0.012f;
+        /* pale window on the outer wing, underside */
+        vec3 p0 = v3_lerp(midF, tipF, 0.28f), p1 = v3_lerp(midB, tipB, 0.26f);
+        vec3 p2 = v3_lerp(midF, tipF, 0.72f), p3 = v3_lerp(midB, tipB, 0.68f);
+        p0.y -= 0.01f; p1.y -= 0.01f; p2.y -= 0.01f; p3.y -= 0.01f;
         ktri(m, p0, p2, p3, pale); ktri(m, p0, p3, p1, pale);
-        vec3 d0 = v3_lerp(midF, tipF, 0.84f), d1 = v3_lerp(midB, tipB, 0.82f);
-        ktri(m, d0, tipF, tipB, dark); ktri(m, d0, tipB, d1, dark);
+        /* dark fingered tip */
+        vec3 d0 = v3_lerp(midF, tipF, 0.78f), d1 = v3_lerp(midB, tipB, 0.74f);
+        ktri(m, d0, tipF, finger, dark); ktri(m, d0, finger, tipB, dark); ktri(m, d0, tipB, d1, dark);
     }
-    float tw = twist * 0.7f;
-    vec3 base = v3(0, 0, -0.34f);
-    vec3 ltip = v3(-0.48f, tw * 0.35f, -1.70f);
-    vec3 rtip = v3( 0.48f, -tw * 0.35f, -1.70f);
-    vec3 notch = v3(0, 0, -1.12f);
-    ktri(m, base, ltip, notch, tailc);
-    ktri(m, base, notch, rtip, tailc);
+    /* long forked tail */
+    float tw = twist * 0.55f;
+    vec3 baseL = v3(-0.16f, 0.0f, -0.38f), baseR = v3(0.16f, 0.0f, -0.38f);
+    vec3 ltip = v3(-0.62f - tw * 0.15f, tw * 0.25f, -1.85f);
+    vec3 rtip = v3( 0.62f - tw * 0.15f, -tw * 0.25f, -1.85f);
+    vec3 notch = v3(0.0f, 0.0f, -1.28f);
+    ktri(m, baseL, ltip, notch, tailc);
+    ktri(m, baseL, notch, baseR, tailc);
+    ktri(m, baseR, notch, rtip, tailc);
 }
 static void draw_kites(void) {
     if (getenv("SH_NOKITE")) return;
@@ -258,7 +265,7 @@ static void draw_kites(void) {
         double cx = G.px + sinf(G.yaw) * 70.0f + cosf(ang) * rad + cosf(G.yaw) * 48.0f;
         double cz = G.pz + cosf(G.yaw) * 70.0f + sinf(ang) * rad - sinf(G.yaw) * 48.0f;
         float cy = G.py + 20.0f + k * 3.0f;
-        float heading = ang + PI * 0.5f;
+        float heading = G.yaw + 0.45f * sinf(ang); /* wings spread across the chase view */
         mesh tmp; memset(&tmp, 0, sizeof tmp);
         kite_build(&tmp, G.t, k * 1.3f);
         for (int i = 0; i < tmp.n; i++) { tmp.v[i].p[0] *= 3.2f; tmp.v[i].p[1] *= 3.2f; tmp.v[i].p[2] *= 3.2f; }
