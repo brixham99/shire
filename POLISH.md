@@ -246,3 +246,9 @@ Findings:
 - Roofs, dry-stone walls and timber have softer weathering, without changing the asset pack.
 - Iteration 26 verified on Pi real display (bb587b1): 3736 frames in 125.0 s (29.9 fps), 0 GL errors, 3732 flips over 7487 vblanks (0 busy retries, 0 dropped). Ready in 0.95 s. Audio sound-server stall at exit repeated. Returned to tty1; cage untouched.
 - The generated shader header was regenerated after this build so it matches shaders/world.fs; the Pi Makefile rebuilds that header from the shader sources.
+
+### Iteration 27 checkpoint
+- Model X: taller body and glasshouse, higher sills, larger wheels set closer into the arches, and a fuller roof arc peaking over the rear seats before a shorter, steeper fastback. The axles sit slightly further back so the nose is longer and the rear overhang shorter.
+- The pale gap where the front bumper meets the wheel arch is closed with dark backing inside the arches and hidden panels behind the bumpers.
+- Compared with the reference side photo at matched wheelbase, the roof and glasshouse now sit close to the Model X profile.
+- Iteration 27 verified on Pi real display (9e5cfa7): 3726 frames in 125.0 s (29.8 fps), 0 GL errors, 3722 flips over 7465 vblanks (0 busy retries, 0 dropped). Ready in 1.46 s. Audio sound-server stall at exit repeated. Returned to tty1; cage untouched.
