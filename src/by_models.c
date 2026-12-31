@@ -81,7 +81,7 @@ static void build_tree(int type) {
         }
         BR.layer = L_TREELEAF; BR.mat = M_FOLIAGE;
         if (lod == 2) {   /* far: overlapping crown masses with an uneven outline */
-            BR.col = v3_scale(P.leaf, .78f);
+            BR.col = v3_scale(P.leaf, .62f);
             blob(v3(0, P.cy, 0), P.rx * .70f, P.ry * .78f, P.rx * .70f, 5, 8, .16f, seed);
             for (int k = 0; k < 6; k++) {
                 int ci = (1 + k * 2) % P.clumps;
@@ -90,7 +90,7 @@ static void build_tree(int type) {
                 float r = cr[ci] * (1.05f + 0.18f * (k % 3));
                 vec3 c = cc[ci];
                 c.x *= 1.12f; c.z *= 1.12f;
-                blob(c, r, r * (P.droop > 0 ? 1.15f : .78f), r * (0.86f + 0.08f * (k & 1)), 4, 7, .22f, seed + ci + k);
+                blob(c, r * (0.92f + 0.10f * (k % 2)), r * (P.droop > 0 ? 1.25f : 0.70f + 0.12f * (k % 3)), r * (0.78f + 0.10f * (k & 1)), 5, 8, .34f, seed + ci + k);
             }
         } else for (int k = 0; k < P.clumps; k++) {
             if (lod == 1 && k > 0 && (k % 3) == 2) continue;
@@ -104,7 +104,7 @@ static void build_tree(int type) {
             int la = lod == 0 ? 9 : 6, lo = lod == 0 ? 14 : 8;
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
             vec3 c = cc[k]; if (P.droop > 0) c.y -= r * 0.25f;
-            float core = lod == 0 ? .86f : .88f;
+            float core = lod == 0 ? .94f : .92f;
             blob(c, r * core, ry * core, r * core, la, lo, 0.18f, seed + k);
             cc[k] = c;
         }
@@ -121,7 +121,7 @@ static void build_tree(int type) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r * 1.02f, ry * 1.02f, r * 1.02f, type == T_THORN ? 34 : 46, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .62f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 40 : 58, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .50f, P.leaf, seed * 31 + k);
             else canopy_cards(cc[k], r, ry, r, 12, P.tile, r * .72f, P.leaf, seed * 31 + k);
         }
     }
@@ -204,7 +204,7 @@ static float mx_rear_bulge(float y) {
     /* tail curves in toward the glass and tucks under the bumper */
     float upper = smoothstepf(0.86f, 1.16f, y);
     float lower = 1.0f - smoothstepf(0.33f, 0.55f, y);
-    return 0.120f - 0.145f * upper - 0.090f * lower;
+    return 0.120f - 0.250f * upper - 0.090f * lower;
 }
 static float mx_fascia_z(int front, float x, float y) {
     float f = fminf(1.0f, fabsf(x) / (front ? 0.79f : 0.77f));
@@ -535,10 +535,10 @@ static void build_wheel(vmodel *vm, float r, float w, int style) {
     /* outer alloy lip ring */
     float lip[] = { rim * 0.93f, w * 0.45f, rim * 1.01f, w * 0.45f, rim * 1.01f, w * 0.36f, rim * 0.93f, w * 0.36f };
     BR.mat = M_CHROME;
-    BR.col = style == 0 ? v3(0.26f, 0.28f, 0.31f) : style == 1 ? v3(0.50f, 0.52f, 0.55f) : v3(0.75f, 0.62f, 0.14f);
+    BR.col = style == 0 ? v3(0.10f, 0.105f, 0.115f) : style == 1 ? v3(0.50f, 0.52f, 0.55f) : v3(0.75f, 0.62f, 0.14f);
     lathe(lip, 4, 24, 1);
     if (style == 0) {   /* Tesla Model X 22" 10-spoke gunmetal turbine wheel */
-        BR.mat = M_OPAQUE; BR.col = v3(0.17f, 0.18f, 0.20f);
+        BR.mat = M_OPAQUE; BR.col = v3(0.055f, 0.058f, 0.064f);
         for (int k = 0; k < 10; k++) {
             float a = TAU * k / 10.0f, b = a + 0.18f, tw = 0.22f;
             float r0 = rim * 0.22f, r1 = rim * 0.96f;
@@ -549,7 +549,7 @@ static void build_wheel(vmodel *vm, float r, float w, int style) {
             tri_n(p0, p2, p1, n, n, n, 0, 0, 1, 1, 1, 0); tri_n(p0, p3, p2, n, n, n, 0, 0, 0, 1, 1, 1);
         }
         /* centre hub + lug cap */
-        BR.col = v3(0.22f, 0.24f, 0.26f); disc(v3(0, w * 0.43f, 0), v3(0, 1, 0), rim * 0.27f, 16);
+        BR.col = v3(0.07f, 0.072f, 0.078f); disc(v3(0, w * 0.43f, 0), v3(0, 1, 0), rim * 0.27f, 16);
         BR.col = v3(0.55f, 0.57f, 0.60f); disc(v3(0, w * 0.45f, 0), v3(0, 1, 0), rim * 0.12f, 12);
     } else if (style == 1) {   /* 5-spoke silver alloy for traffic */
         BR.mat = M_CHROME; BR.col = v3(0.52f, 0.54f, 0.56f);
@@ -606,14 +606,14 @@ static void build_modelx(void) {
      * - Long steeply-raked panoramic windscreen (u=0.56..0.78)
      * - Short, high, chunky rounded bonnet & nose (1.06m at u=0.84 -> 0.88m at u=0.95 -> 0.64m at u=0.99) */
     static const float top[] = {
-        0.00f, 1.090f,  0.04f, 1.165f,  0.07f, 1.265f,  0.12f, 1.385f,  0.18f, 1.495f,
+        0.00f, 1.015f,  0.04f, 1.105f,  0.07f, 1.215f,  0.12f, 1.350f,  0.18f, 1.480f,
         0.25f, 1.580f,  0.33f, 1.640f,  0.43f, 1.675f,  0.52f, 1.670f,  0.58f, 1.620f,
-        0.64f, 1.520f,  0.69f, 1.380f,  0.73f, 1.235f,  0.78f, 1.125f,  0.83f, 1.075f,
-        0.89f, 1.020f,  0.94f, 0.955f,  0.98f, 0.885f,  1.00f, 0.815f
+        0.64f, 1.520f,  0.69f, 1.380f,  0.73f, 1.235f,  0.78f, 1.090f,  0.83f, 1.020f,
+        0.89f, 0.955f,  0.94f, 0.885f,  0.98f, 0.805f,  1.00f, 0.735f
     };
     /* Rising SUV beltline: high chunky doors (1.06m front rising to 1.18m rear haunch!) */
     static const float belt[] = {
-        0.00f, 1.140f,  0.06f, 1.180f,  0.18f, 1.185f,  0.36f, 1.150f,  0.54f, 1.120f,
+        0.00f, 1.020f,  0.06f, 1.090f,  0.18f, 1.160f,  0.36f, 1.150f,  0.54f, 1.120f,
         0.70f, 1.095f,  0.82f, 1.070f,  0.91f, 1.025f,  0.97f, 0.965f,  1.00f, 0.895f
     };
     /* High SUV ground clearance (~0.24m rocker, 0.36m front/rear bumper aprons) */
@@ -694,21 +694,20 @@ static void build_modelx(void) {
     PANEL(1,-.29f,.29f,.575f,.575f,.068f,.068f,.010f,M_OPAQUE,0,v3(.025f,.025f,.028f),0);
     PANEL(1,-.62f,.62f,.400f,.400f,.070f,.070f,.009f,M_OPAQUE,0,v3(.022f,.022f,.025f),1);
     PANEL(1,-.40f,.40f,.318f,.318f,.028f,.028f,.010f,M_OPAQUE,0,v3(.018f,.018f,.020f),1);
-    PANEL(1,-.31f,.31f,.835f,.835f,.025f,.025f,.008f,M_OPAQUE,0,v3(.035f,.032f,.032f),1);
-    PANEL(1,-.043f,.043f,.850f,.850f,.007f,.007f,.016f,M_CHROME,0,v3(.78f,.80f,.83f),0);
-    PANEL(1,-.010f,.010f,.816f,.816f,.035f,.035f,.016f,M_CHROME,0,v3(.78f,.80f,.83f),0);
+    PANEL(1,-.043f,.043f,.655f,.655f,.007f,.007f,.016f,M_CHROME,0,v3(.78f,.80f,.83f),0);
+    PANEL(1,-.010f,.010f,.632f,.632f,.035f,.035f,.016f,M_CHROME,0,v3(.78f,.80f,.83f),0);
     PANEL(1,-.40f,.40f,.335f,.335f,.015f,.015f,.009f,M_OPAQUE,0,v3(.03f,.03f,.03f),1);
     for(int side=-1;side<=1;side+=2) {
         /* slim swept headlamps: narrow by the nose, rising and widening toward the outer corners */
-        PANEL(1,side*.20f,side*.76f,.792f,.888f,.018f,.030f,.010f,M_OPAQUE,0,v3(.10f,.10f,.11f),1);
-        PANEL(1,side*.225f,side*.745f,.794f,.890f,.009f,.017f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
-        PANEL(1,side*.24f,side*.73f,.780f,.872f,.004f,.006f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
+        PANEL(1,side*.20f,side*.76f,.690f,.775f,.016f,.028f,.010f,M_OPAQUE,0,v3(.10f,.10f,.11f),1);
+        PANEL(1,side*.225f,side*.745f,.692f,.777f,.008f,.016f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
+        PANEL(1,side*.24f,side*.73f,.678f,.760f,.004f,.006f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
         PANEL(1,side*.44f,side*.68f,.465f,.495f,.022f,.025f,.009f,M_OPAQUE,0,v3(.025f,.025f,.028f),1);
 
         /* Original Model X: separate swept tail lamps at the rear quarters. */
-        PANEL(0,side*.30f,side*.80f,.990f,1.075f,.028f,.062f,.010f,M_OPAQUE,0,v3(.05f,.010f,.010f),1);
-        PANEL(0,side*.325f,side*.785f,.992f,1.078f,.018f,.044f,.018f,M_LAMP,LAMP_TAIL,v3(.90f,.035f,.018f),1);
-        PANEL(0,side*.52f,side*.67f,1.016f,1.029f,.006f,.009f,.024f,M_LAMP,LAMP_REV,v3(.65f,.65f,.62f),1);
+        PANEL(0,side*.30f,side*.78f,.885f,.965f,.026f,.052f,.010f,M_OPAQUE,0,v3(.05f,.010f,.010f),1);
+        PANEL(0,side*.325f,side*.765f,.888f,.962f,.016f,.036f,.018f,M_LAMP,LAMP_TAIL,v3(.90f,.035f,.018f),1);
+        PANEL(0,side*.52f,side*.67f,.918f,.930f,.006f,.009f,.024f,M_LAMP,LAMP_REV,v3(.65f,.65f,.62f),1);
         PANEL(0,side*.43f,side*.64f,.455f,.455f,.012f,.012f,.012f,M_LAMP,LAMP_TAIL,v3(.55f,.025f,.015f),1);
     }
     PANEL(0,-.30f,.30f,.82f,.82f,.078f,.078f,.009f,M_OPAQUE,0,v3(.08f,.018f,.018f),0);
@@ -851,7 +850,7 @@ static void build_modelx(void) {
     }
     BR.col = v3(0.095f, 0.095f, 0.10f); box(v3(-0.78f, 0.50f, -1.02f), v3(0.78f, 1.20f, -0.62f));
     BR.col = v3(0.06f, 0.06f, 0.065f);
-    for (int s = -1; s <= 1; s += 2) box(v3(s * 0.88f - 0.02f, 0.55f, -1.00f), v3(s * 0.88f + 0.02f, 1.04f, 0.96f));
+    for (int s = -1; s <= 1; s += 2) box(v3(s * 0.88f - 0.02f, 0.55f, -1.00f), v3(s * 0.88f + 0.02f, 0.86f, 0.96f));
     /* steering wheel on the right (-x, RHD UK spec) */
     BR.col = v3(0.06f, 0.06f, 0.065f);
     { vec3 sw = v3(-0.38f, 1.08f, 0.46f);
@@ -900,6 +899,28 @@ static void build_modelx(void) {
     BR.m = &vm->wiper; br_reset(); BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.03f, 0.03f, 0.035f);
     box(v3(0.0f, -0.004f, -0.003f), v3(0.58f, 0.004f, 0.003f));
     box(v3(0.30f, -0.005f, -0.004f), v3(0.60f, 0.005f, 0.004f));
+
+    /* low body-coloured lip at the trailing edge of the roof */
+    BR.m = &vm->body; br_reset();
+    BR.mat = M_PAINT; BR.col = vm->paint;
+    {
+        const int N = 12;
+        for (int i = 0; i < N; i++) {
+            float t0 = -1.f + 2.f * i / N, t1 = -1.f + 2.f * (i + 1) / N;
+            float x0 = t0 * 0.62f, x1 = t1 * 0.62f;
+            float y0 = 1.028f + 0.012f * (1.f - t0 * t0), y1 = 1.028f + 0.012f * (1.f - t1 * t1);
+            vec3 a = v3(x0, y0, -2.30f), b = v3(x1, y1, -2.30f);
+            vec3 c = v3(x1, y1 - 0.012f, -2.50f), d = v3(x0, y0 - 0.012f, -2.50f);
+            vec3 n = v3(0, 1, 0.15f);
+            tri_n(a, d, c, n, n, n, 0,0,0,1,1,1);
+            tri_n(a, c, b, n, n, n, 0,0,1,1,1,0);
+            vec3 e = v3(x0, y0 - 0.045f, -2.49f), f = v3(x1, y1 - 0.045f, -2.49f);
+            vec3 nb = v3(0, 0, -1);
+            tri_n(d, e, f, nb, nb, nb, 0,0,0,1,1,1);
+            tri_n(d, f, c, nb, nb, nb, 0,0,1,1,1,0);
+        }
+    }
+    br_reset();
 
     build_wheel(vm, vm->wheel_r, 0.275f, 0);
 }
