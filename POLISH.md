@@ -233,3 +233,8 @@ Findings:
 - Cockpit: raised the instrument display so it is visible above the steering wheel, added a gauge and a simple road display.
 - Rear-view mirror now shows a subdued reflected landscape; walnut dashboard has fine grain and trim lines.
 - Iteration 24 verified on Pi real display (c1f96be): 3737 frames in 125.0 s (29.9 fps), 0 GL errors, 3733 flips over 7488 vblanks (0 busy retries, 0 dropped). Ready in 0.88 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 25 checkpoint
+- Model X: bonnet shut lines and tailgate outline projected onto the body, slightly broader headlamps, darker brake discs and wheel spokes, clearer paint reflections.
+- Trees vary individually in crown width, height and lean, with matching shadows.
+- Iteration 25 verified on Pi real display (c188a46): 3727 frames in 125.0 s (29.8 fps), 0 GL errors, 3723 flips over 7468 vblanks (0 busy retries, 0 dropped). Ready in 1.38 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
