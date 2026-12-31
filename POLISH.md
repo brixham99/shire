@@ -317,3 +317,8 @@ Findings:
 ### $(date '+%Y-%m-%d %H:%M GMT') — Performance adjustment
 - Pi real-display test of 1550f27 averaged 26.9 fps over 125 s, 0 GL errors. A 45 s comparison with the previous 3078ab5 binary averaged 28.4 fps.
 - Reduced Model X to 96 longitudinal sections, retaining denser sampling at the ends. Simplified pub sign curves and distant signs, and replaced the iterative edge-search antialiasing with a cheaper directional filter.
+
+### $(date '+%Y-%m-%d %H:%M GMT') — Pi verification of 62c477b
+- Installed 62c477b into ~/shire; binary sha256 13c31e065564389b225fefdb745ac6b0c4a912b944ab3abf94578d9085a4410f.
+- Real display: 3548 frames in 125.0 s (28.4 fps), 0 GL errors, 3544 flips over 7477 vblanks. Mostly around 30 fps, with a drop to 16.7 fps in a dense part of the route.
+- Same full route with previous 3078ab5: 3430 frames in 125.0 s (27.4 fps), 0 GL errors, minimum 16.1 fps in the same area. Returned to tty1; cage untouched.
