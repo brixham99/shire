@@ -990,7 +990,7 @@ static void church(const landmark *L, int lod) {
     }
     lancet((tx0 + tx1) * 0.5f, 9.6f, td, 1, 0.32f, 1.8f, 0);
     BR.layer = 0; BR.col = v3(0.30f, 0.22f, 0.14f); BR.mat = M_OPAQUE;
-    wall_quad(nx0 - 0.0f, 0, nx0, 0, nd, 1);
+    wall_quad(tx0 + 1.5f, 0.0f, tx0 + 2.7f, 2.6f, td + 0.04f, 1);
     /* porch on the south side facing the road */
     BR.layer = 0; BR.col = stone;
     box(v3(-3.4f, -0.3f, nd), v3(-1.2f, 3.0f, nd + 2.2f));
@@ -1061,15 +1061,15 @@ static void pub(const landmark *L, int lod) {
     box(v3(-W - 0.1f, 3.7f, D + 0.1f), v3(-W + 0.1f, 4.6f, D + 0.15f));
     box(v3(-W - 0.05f, 4.45f, D + 0.1f), v3(-W + 0.05f, 4.55f, D + 1.7f));
     const char *name = PUB_NAMES[(q >> 9) % (sizeof PUB_NAMES / sizeof *PUB_NAMES)];
-    float sw = strlen(name) * 0.15f + 0.3f;
+    float sw = strlen(name) * 0.22f + 0.45f;
     BR.col = v3(0.12f, 0.10f, 0.08f);
-    box(v3(-W - sw * 0.5f - 0.05f, 3.15f, D + 1.25f), v3(-W + sw * 0.5f + 0.05f, 4.35f, D + 1.33f));
+    box(v3(-W - sw * 0.5f - 0.06f, 2.85f, D + 1.25f), v3(-W + sw * 0.5f + 0.06f, 4.45f, D + 1.33f));
     BR.col = v3(0.10f, 0.22f, 0.14f);
-    box(v3(-W - sw * 0.5f, 3.22f, D + 1.33f), v3(-W + sw * 0.5f, 4.28f, D + 1.36f));
-    sign_text(name, -W, 3.78f, D + 1.375f, 1, 0.075f, v3(0.95f, 0.86f, 0.55f));
+    box(v3(-W - sw * 0.5f, 2.94f, D + 1.33f), v3(-W + sw * 0.5f, 4.36f, D + 1.36f));
+    sign_text(name, -W, 3.68f, D + 1.375f, 1, 0.105f, v3(0.98f, 0.90f, 0.55f));
     /* back of the board */
     BR.layer = 0; BR.col = v3(0.10f, 0.22f, 0.14f);
-    wall_quad(-W - sw * 0.5f, 3.22f, -W + sw * 0.5f, 4.28f, D + 1.24f, -1);
+    wall_quad(-W - sw * 0.5f, 2.94f, -W + sw * 0.5f, 4.36f, D + 1.24f, -1);
     bench(-3.2f, D + 2.0f); bench(3.4f, D + 2.0f);
     /* small gravel car park to the side */
     BR.layer = 0; BR.col = v3(0.85f, 0.82f, 0.74f); BR.mat = M_OPAQUE;
