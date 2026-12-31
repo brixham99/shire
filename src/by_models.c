@@ -167,6 +167,53 @@ typedef struct {
     int pano_roof;                                        /* 1: Model X panoramic windscreen + full glass roof */
 } carprof;
 
+/* Natural cubic spline: continuous curvature avoids the ribbed reflections caused
+ * by easing to a zero tangent at every Model X profile point. */
+static float mx_spline(const float *pts, int n, float u) {
+    float m[32] = {0}, c[32] = {0};
+    for (int i = 1; i < n - 1; i++) {
+        float a = pts[i * 2] - pts[i * 2 - 2], b = pts[i * 2 + 2] - pts[i * 2];
+        float da = (pts[i * 2 + 1] - pts[i * 2 - 1]) / a;
+        float db = (pts[i * 2 + 3] - pts[i * 2 + 1]) / b;
+        float den = 2.0f * (a + b) - a * c[i - 1];
+        c[i] = b / den;
+        m[i] = (6.0f * (db - da) - a * m[i - 1]) / den;
+    }
+    for (int i = n - 2; i > 0; i--) m[i] -= c[i] * m[i + 1];
+    int i = 0;
+    while (i < n - 2 && u > pts[(i + 1) * 2]) i++;
+    float h = pts[i * 2 + 2] - pts[i * 2];
+    float A = (pts[i * 2 + 2] - u) / h, B = 1.0f - A;
+    return A * pts[i * 2 + 1] + B * pts[i * 2 + 3] +
+           ((A * A * A - A) * m[i] + (B * B * B - B) * m[i + 1]) * h * h / 6.0f;
+}
+static float mx_curve(const float *pts, int n, float u) {
+    if (u <= pts[0]) return pts[1];
+    if (u >= pts[(n - 1) * 2]) return pts[(n - 1) * 2 + 1];
+    /* Keep long, straight sills and flanks flat near their transitions. */
+    for (int i = 0; i < n - 1; i++) {
+        float h = pts[i * 2 + 2] - pts[i * 2];
+        if (h > .25f && fabsf(pts[i * 2 + 3] - pts[i * 2 + 1]) < 1e-5f && n <= 25) {
+            float q[64]; int m = 0;
+            for (int j = 0; j < n; j++) {
+                q[m * 2] = pts[j * 2]; q[m * 2 + 1] = pts[j * 2 + 1]; m++;
+                if (j == i) {
+                    const float off[6] = {.025f, .05f, .09f, h - .09f, h - .05f, h - .025f};
+                    for (int k = 0; k < 6; k++) {
+                        q[m * 2] = pts[j * 2] + off[k];
+                        q[m * 2 + 1] = pts[j * 2 + 1]; m++;
+                    }
+                }
+            }
+            return mx_spline(q, m, u);
+        }
+    }
+    return mx_spline(pts, n, u);
+}
+static float car_curve(const carprof *cp, const float *pts, int n, float u) {
+    return cp->pano_roof ? mx_curve(pts, n, u) : pw_lerp(pts, n, u);
+}
+
 /* mount a UK number plate quad: band 0=ModelX white front, 1=ModelX yellow rear, 2=traffic white, 3=traffic yellow */
 static void plate_quad(vec3 c, float hw, float hh, vec3 n, int band) {
     int sm = BR.mat, sl = BR.layer; vec3 sc = BR.col;
@@ -298,7 +345,11 @@ static float mx_window_rear(float l) {
 static uint32_t mx_hash(int x,int y,int z) {
     return (uint32_t)x*73856093u ^ (uint32_t)y*19349663u ^ (uint32_t)z*83492791u;
 }
+static void smooth_car_normals_mode(mesh *m,int glass,float threshold,int shared);
 static void smooth_car_normals(mesh *m,int glass,float threshold) {
+    smooth_car_normals_mode(m,glass,threshold,0);
+}
+static void smooth_car_normals_mode(mesh *m,int glass,float threshold,int shared) {
     if(m->n<=0)return;
     int size=1; while(size<m->n*2)size*=2;
     int *head=malloc(sizeof(int)*size), *next=malloc(sizeof(int)*m->n);
@@ -310,6 +361,12 @@ static void smooth_car_normals(mesh *m,int glass,float threshold) {
         uint32_t h=mx_hash((int)floorf(v->p[0]/cell),(int)floorf(v->p[1]/cell),(int)floorf(v->p[2]/cell))&(size-1);
         next[i]=head[h];head[h]=i;
     }
+    /* Read original normals so every coincident Model X vertex gets the same result. */
+    float (*orig)[3]=NULL;
+    if(shared) {
+        orig=malloc(sizeof(*orig)*m->n);
+        for(int i=0;i<m->n;i++)memcpy(orig[i],m->v[i].n,sizeof orig[i]);
+    }
     for(int i=0;i<m->n;i++) {
         V *v=&m->v[i];if(!glass && v->m[1]!=M_PAINT)continue;
         int x=(int)floorf(v->p[0]/cell),y=(int)floorf(v->p[1]/cell),z=(int)floorf(v->p[2]/cell);
@@ -319,25 +376,77 @@ static void smooth_car_normals(mesh *m,int glass,float threshold) {
             for(int j=head[h];j>=0;j=next[j]) {
                 V *w=&m->v[j];
                 if(fabsf(w->p[0]-v->p[0])<1e-4f && fabsf(w->p[1]-v->p[1])<1e-4f && fabsf(w->p[2]-v->p[2])<1e-4f) {
-                    float d=w->n[0]*v->n[0]+w->n[1]*v->n[1]+w->n[2]*v->n[2];
-                    if(d>threshold){nx+=w->n[0];ny+=w->n[1];nz+=w->n[2];}
+                    const float *vn=shared?orig[i]:v->n, *wn=shared?orig[j]:w->n;
+                    float d=wn[0]*vn[0]+wn[1]*vn[1]+wn[2]*vn[2];
+                    if(d>threshold){nx+=wn[0];ny+=wn[1];nz+=wn[2];}
                 }
             }
         }
         float l=sqrtf(nx*nx+ny*ny+nz*nz);
         if(l>0){v->n[0]=nx/l;v->n[1]=ny/l;v->n[2]=nz/l;}
     }
-    free(head);free(next);
+    free(orig);free(head);free(next);
+}
+
+/* Mirror the last cross-section control point so both halves meet smoothly at the crown. */
+static vec3 mx_sec(const vec3 *S, int k, float t, int np) {
+    vec3 p[4];
+    for (int j = 0; j < 4; j++) {
+        int q = k - 1 + j;
+        if (q >= np) { p[j] = S[np - 2]; p[j].x = -p[j].x; }
+        else p[j] = S[q < 0 ? 0 : q];
+    }
+    return cr_eval(p[0], p[1], p[2], p[3], t);
+}
+static vec3 mx_sec_at(const vec3 *S, float k, int np) {
+    if (k < 0) k = 0;
+    if (k > np - 1) {
+        vec3 p = mx_sec_at(S, 2 * (np - 1) - k, np);
+        p.x = -p.x;
+        return p;
+    }
+    int i = (int)k;
+    if (i >= np - 1) return S[np - 1];
+    return mx_sec(S, i, k - i, np);
+}
+
+/* Shared tangent normal across paint, glass and clipped window boundaries. */
+static vec3 mx_loft_normal(const vec3 S[][12], const float *U, int ns, int i, float k, int side) {
+    vec3 du;
+    if (i == 0 || i == ns) {
+        int dir = i == 0 ? 1 : -1;
+        int i1 = i + dir, i2 = i + 2 * dir;
+        float h1 = U[i1] - U[i], h2 = U[i2] - U[i];
+        vec3 p0 = mx_sec_at(S[i], k, 12);
+        vec3 d1 = v3_scale(v3_sub(mx_sec_at(S[i1], k, 12), p0), 1.0f / h1);
+        vec3 d2 = v3_scale(v3_sub(mx_sec_at(S[i2], k, 12), p0), 1.0f / h2);
+        du = v3_scale(v3_sub(v3_scale(d1, h2), v3_scale(d2, h1)), 1.0f / (h2 - h1));
+    } else {
+        float h0 = U[i] - U[i - 1], h1 = U[i + 1] - U[i];
+        vec3 p1 = mx_sec_at(S[i], k, 12);
+        vec3 d0 = v3_scale(v3_sub(p1, mx_sec_at(S[i - 1], k, 12)), 1.0f / h0);
+        vec3 d1 = v3_scale(v3_sub(mx_sec_at(S[i + 1], k, 12), p1), 1.0f / h1);
+        du = v3_scale(v3_add(v3_scale(d0, h1), v3_scale(d1, h0)), 1.0f / (h0 + h1));
+    }
+    vec3 dv = v3_sub(mx_sec_at(S[i], fminf(k + .06f, 11.06f), 12),
+                     mx_sec_at(S[i], fmaxf(k - .06f, 0), 12));
+    vec3 n = v3_norm(v3_cross(dv, du));
+    n.x *= side;
+    return n;
 }
 
 static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
-    enum { NS = 80, NP = 12 };
-    vec3 S[NS + 1][NP]; float U[NS + 1];
+    enum { MAXNS = 112, NP = 12 };
+    const int NS = cp->pano_roof ? MAXNS : 80;
+    vec3 S[MAXNS + 1][NP]; float U[MAXNS + 1];
     for (int i = 0; i <= NS; i++) {
-        float u = (float)i / NS; U[i] = u;
+        float u = (float)i / NS;
+        /* concentrate Model X sections near the curved nose and tail */
+        if (cp->pano_roof) u -= .030f * sinf(TAU * u);
+        U[i] = u;
         float z = (u - 0.5f) * cp->len;
-        float yt = pw_lerp(cp->top, cp->ntop, u), yb = pw_lerp(cp->bot, cp->nbot, u), ys = fminf(pw_lerp(cp->belt, cp->nbelt, u), yt - 0.02f);
-        float w = pw_lerp(cp->wid, cp->nwid, u), wr = pw_lerp(cp->roofw, cp->nroofw, u);
+        float yt = car_curve(cp, cp->top, cp->ntop, u), yb = car_curve(cp, cp->bot, cp->nbot, u), ys = fminf(car_curve(cp, cp->belt, cp->nbelt, u), yt - 0.02f);
+        float w = car_curve(cp, cp->wid, cp->nwid, u), wr = car_curve(cp, cp->roofw, cp->nroofw, u);
         float g = smoothstepf(0.04f, 0.30f, yt - ys);
         if (cp->arch_r > 0) for (int a = 0; a < 2; a++) {   /* the sill rises cleanly over each wheel */
             float dz = z - (a ? cp->ax1 : cp->ax0);
@@ -358,12 +467,19 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
         S[i][9] = v3(lerpf(w * 0.54f, wr * 0.62f, g) * pinch, yt - 0.010f, z);
         S[i][10] = v3(lerpf(w * 0.26f, wr * 0.30f, g) * pinch, yt - 0.002f, z);
         S[i][11] = v3(0, yt + 0.003f, z);
+        if (cp->pano_roof) {
+            /* Spread the end taper down the lower flank to avoid a dented shoulder. */
+            S[i][2].x *= lerpf(1.0f, pinch, .35f);
+            S[i][3].x *= lerpf(1.0f, pinch, .72f);
+        }
     }
     for (int side = -1; side <= 1; side += 2) {
         for (int i = 0; i < NS; i++) for (int k = 0; k < NP - 1; k++) for (int sub = 0; sub < 3; sub++) {
             float t0 = sub / 3.0f, t1 = (sub + 1) / 3.0f;
-            vec3 a = sec_pt(S[i], k, t0, NP), b = sec_pt(S[i], k, t1, NP);
-            vec3 d = sec_pt(S[i + 1], k, t0, NP), c = sec_pt(S[i + 1], k, t1, NP);
+            vec3 a = cp->pano_roof ? mx_sec(S[i], k, t0, NP) : sec_pt(S[i], k, t0, NP);
+            vec3 b = cp->pano_roof ? mx_sec(S[i], k, t1, NP) : sec_pt(S[i], k, t1, NP);
+            vec3 d = cp->pano_roof ? mx_sec(S[i + 1], k, t0, NP) : sec_pt(S[i + 1], k, t0, NP);
+            vec3 c = cp->pano_roof ? mx_sec(S[i + 1], k, t1, NP) : sec_pt(S[i + 1], k, t1, NP);
             a.x *= side; b.x *= side; c.x *= side; d.x *= side;
             if (cp->pano_roof && (k==5 || k==6)) {
                 /* Clip each side patch at the actual window outline, avoiding stair-stepped edges. */
@@ -377,16 +493,7 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
                 for(int q=0;q<4;q++) {
                     int ii=i+(q>=2?1:0);
                     float tt=(q&1)?t1:t0;
-                    int lo=ii>0?ii-1:ii, hi=ii<NS?ii+1:ii;
-                    vec3 du=v3_sub(sec_pt(S[hi],k,tt,NP),sec_pt(S[lo],k,tt,NP));
-                    float kk=k+tt;
-                    float ka=fmaxf(0,kk-.08f), kb=fminf(NP-1.001f,kk+.08f);
-                    vec3 pa=sec_pt(S[ii],(int)ka,ka-(int)ka,NP);
-                    vec3 pb=sec_pt(S[ii],(int)kb,kb-(int)kb,NP);
-                    vec3 dv=v3_sub(pb,pa);
-                    du.x*=side;dv.x*=side;
-                    normals[q]=v3_norm(v3_cross(dv,du));
-                    if(side<0)normals[q]=v3_scale(normals[q],-1);
+                    normals[q]=mx_loft_normal(S,U,NS,ii,k+tt,side);
                 }
                 mx_poly base={{{U[i],l0},{U[i],l1},{U[i+1],l1},{U[i+1],l0}},4};
                 mx_poly rear=mx_clip(base,-1,rs,rc);
@@ -456,13 +563,22 @@ else {
             /* body-coloured A-pillars and roof rails frame the panoramic glass */
             vec3 n1 = v3_norm(v3_cross(v3_sub(b, a), v3_sub(d, a)));
             if (side < 0) n1 = v3_scale(n1, -1);
-            if (side > 0) { tri_n(a, b, c, n1, n1, n1, 0, 0, 1, 0, 1, 1); tri_n(a, c, d, n1, n1, n1, 0, 0, 1, 1, 0, 1); }
+            if (cp->pano_roof && !dark_trim && k > 0) {
+                vec3 na = mx_loft_normal(S, U, NS, i, k + t0, side);
+                vec3 nb = mx_loft_normal(S, U, NS, i, k + t1, side);
+                vec3 nc = mx_loft_normal(S, U, NS, i + 1, k + t1, side);
+                vec3 nd = mx_loft_normal(S, U, NS, i + 1, k + t0, side);
+                if (side > 0) { tri_n(a, b, c, na, nb, nc, 0, 0, 1, 0, 1, 1); tri_n(a, c, d, na, nc, nd, 0, 0, 1, 1, 0, 1); }
+                else { tri_n(a, c, b, na, nc, nb, 0, 0, 1, 1, 1, 0); tri_n(a, d, c, na, nd, nc, 0, 0, 0, 1, 1, 1); }
+            } else if (side > 0) { tri_n(a, b, c, n1, n1, n1, 0, 0, 1, 0, 1, 1); tri_n(a, c, d, n1, n1, n1, 0, 0, 1, 1, 0, 1); }
             else { tri_n(a, c, b, n1, n1, n1, 0, 0, 1, 1, 1, 0); tri_n(a, d, c, n1, n1, n1, 0, 0, 0, 1, 1, 1); }
         }
     }
     /* smooth paint AND glass normals for sleek automotive reflections */
-    smooth_car_normals(&vm->body, 0, -0.25f);
-    smooth_car_normals(&vm->glass, 1, -0.25f);
+    if (!cp->pano_roof) {
+        smooth_car_normals(&vm->body, 0, -0.25f);
+        smooth_car_normals(&vm->glass, 1, -0.25f);
+    }
 
     /* smooth rounded end caps */
     for (int end = 0; end < 2; end++) {
@@ -470,8 +586,8 @@ else {
         BR.m = &vm->body; BR.mat = M_PAINT; BR.col = paint;
         for (int side = -1; side <= 1; side += 2) for (int k = 0; k < NP - 1; k++) for (int sub = 0; sub < (cp->pano_roof ? 3 : 1); sub++) {
             float t0 = cp->pano_roof ? sub / 3.0f : 0.0f, t1 = cp->pano_roof ? (sub + 1) / 3.0f : 1.0f;
-            vec3 a = cp->pano_roof ? sec_pt(S[i], k, t0, NP) : S[i][k];
-            vec3 b = cp->pano_roof ? sec_pt(S[i], k, t1, NP) : S[i][k + 1];
+            vec3 a = cp->pano_roof ? mx_sec(S[i], k, t0, NP) : S[i][k];
+            vec3 b = cp->pano_roof ? mx_sec(S[i], k, t1, NP) : S[i][k + 1];
             a.x *= side; b.x *= side;
             float ba, bb;
             if (cp->pano_roof && end) {
@@ -504,11 +620,11 @@ else {
         }
     }
     /* blend cap normals into the body so the nose and tail shade as one curved surface */
-    smooth_car_normals(&vm->body, 0, -0.15f);
+    smooth_car_normals_mode(&vm->body, 0, -0.15f, cp->pano_roof);
 
     /* tucked underside floor pan: well inside the wheel track so it NEVER slices through the tyres or protrudes past bumpers */
     BR.m = &vm->body; BR.mat = M_OPAQUE; BR.col = v3(0.025f, 0.025f, 0.025f);
-    { float l = cp->len * 0.40f, w = pw_lerp(cp->wid, cp->nwid, 0.5f) * 0.56f, y = pw_lerp(cp->bot, cp->nbot, 0.5f) + 0.02f;
+    { float l = cp->len * 0.40f, w = car_curve(cp, cp->wid, cp->nwid, 0.5f) * 0.56f, y = car_curve(cp, cp->bot, cp->nbot, 0.5f) + 0.02f;
       quad_uv(v3(w, y, -l), v3(-w, y, -l), v3(-w, y, l), v3(w, y, l), 0, 0, 1, 1); }
 }
 static void lamp_quad(vec3 c, float w, float h, vec3 n, int group, vec3 col) {
@@ -616,7 +732,7 @@ static vec3 mx_cabin(float sx,float sy,float depth) {
 
 /* Outer flank of the Model X, used for surface-mounted door trim. */
 static float mx_side_x(const float *wid,const float *belt,float u,float y) {
-    float w=pw_lerp(wid,8,u),ys=pw_lerp(belt,10,u);
+    float w=mx_curve(wid,8,u),ys=mx_curve(belt,10,u);
     float lo=fminf(.51f,ys-.10f),mid=lerpf(lo,ys,.52f);
     float pts[]={.27f,w*.84f,.34f,w*.95f,lo,w*.995f,mid,w*1.015f,ys-.06f,w*.995f,ys,w*.955f};
     return pw_lerp(pts,6,y);
@@ -738,7 +854,7 @@ static void build_modelx(void) {
     BR.m = &vm->body; BR.mat = M_OPAQUE; BR.layer = 0; BR.col = v3(0.02f, 0.02f, 0.022f);
     for (int ax = 0; ax < 2; ax++) {
         float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r, R0 = cp.arch_r - 0.028f;   /* inside the lip: the old radius poked through as dark dashes */
-        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 0.90f;
+        float xw = mx_curve(wid, 8, zc / vm->len + 0.5f) * 0.90f;
         for (int k = 0; k < 16; k++) {
             float a0 = PI * k / 16, a1 = PI * (k + 1) / 16;
             vec3 p0 = v3(-xw, yc + sinf(a0) * R0, zc + cosf(a0) * R0), p1 = v3(xw, yc + sinf(a0) * R0, zc + cosf(a0) * R0);
@@ -753,7 +869,7 @@ static void build_modelx(void) {
     for (int ax = 0; ax < 2; ax++) for (int s = -1; s <= 1; s += 2) {
         float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r;
         float R = cp.arch_r - 0.006f;   /* kept inside the arch opening so the disc cannot poke through the lip */
-        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 0.86f;
+        float xw = mx_curve(wid, 8, zc / vm->len + 0.5f) * 0.86f;
         vec3 c = v3(s * xw, yc, zc);
         vec3 n = v3((float)s, 0, 0);
         for (int k = 0; k < 28; k++) {
@@ -792,9 +908,9 @@ static void build_modelx(void) {
     for (int ax = 0; ax < 2; ax++) for (int s = -1; s <= 1; s += 2) {
         float zc = ax ? vm->front_axle : vm->rear_axle, yc = vm->wheel_r;
         float R0 = cp.arch_r, R1 = cp.arch_r + 0.056f;
-        float xw = pw_lerp(wid, 8, zc / vm->len + 0.5f) * 1.005f;
-        for (int k = 0; k < 16; k++) {
-            float a0 = lerpf(0.14f, PI - 0.14f, k / 16.f), a1 = lerpf(0.14f, PI - 0.14f, (k + 1) / 16.f);
+        float xw = mx_curve(wid, 8, zc / vm->len + 0.5f) * 1.005f;
+        for (int k = 0; k < 32; k++) {
+            float a0 = lerpf(0.14f, PI - 0.14f, k / 32.f), a1 = lerpf(0.14f, PI - 0.14f, (k + 1) / 32.f);
             vec3 p0 = v3(s * xw, yc + sinf(a0) * R0, zc + cosf(a0) * R0);
             vec3 p1 = v3(s * (xw + 0.022f), yc + sinf(a0) * R1, zc + cosf(a0) * R1);
             vec3 p2 = v3(s * (xw + 0.022f), yc + sinf(a1) * R1, zc + cosf(a1) * R1);
@@ -810,8 +926,8 @@ static void build_modelx(void) {
     for (int s = -1; s <= 1; s += 2) {
         for (int k = 0; k < 24; k++) {
             float u0 = lerpf(0.19f, 0.765f, k / 24.f), u1 = lerpf(0.19f, 0.765f, (k + 1) / 24.f);
-            float x0 = pw_lerp(wid, 8, u0) * 0.968f, x1 = pw_lerp(wid, 8, u1) * 0.968f;
-            float y0 = pw_lerp(belt, 9, u0), y1 = pw_lerp(belt, 9, u1);
+            float x0 = mx_curve(wid, 8, u0) * 0.968f, x1 = mx_curve(wid, 8, u1) * 0.968f;
+            float y0 = mx_curve(belt, 9, u0), y1 = mx_curve(belt, 9, u1);
             float z0 = (u0 - 0.5f) * vm->len, z1 = (u1 - 0.5f) * vm->len;
             vec3 a = v3(s * x0, y0 - 0.015f, z0), b = v3(s * x0, y0 + 0.014f, z0), c = v3(s * x1, y1 + 0.014f, z1), d = v3(s * x1, y1 - 0.015f, z1);
             vec3 n = v3((float)s, 0.1f, 0);
@@ -1103,7 +1219,7 @@ static void build_modelx(void) {
             float t=(float)i/N;
             float u=seam==0?.313f:seam==1?.455f:.698f;
             float z=(u-.5f)*vm->len;
-            float y=lerpf(.34f,pw_lerp(belt,10,u)-.018f,t);
+            float y=lerpf(.34f,mx_curve(belt,10,u)-.018f,t);
             float x=mx_surface(&vm->body,0,(float)side,y,z,side*mx_side_x(wid,belt,u,y))+side*.012f;
             vec3 a=v3(x,y,z-.009f),b=v3(x,y,z+.009f);
             if(i)mx_double_quad(prev0,prev1,b,a);

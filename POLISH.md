@@ -304,3 +304,9 @@ Findings:
 
 ### 2026-12-31 10:32 GMT — Traditional painted pub signs
 - Replaced the rectangular text-only pub signs with ten procedural double-sided pictorial boards, each matching its pub name. Dark timber frames, gold or cream serif lettering, scrolled wrought-iron brackets, timber roadside posts or wall mounts, lanterns for night lighting, and a small rigid swing in the shader.
+
+### $(date '+%Y-%m-%d %H:%M GMT') — Smooth Model X body
+- The ribbed bonnet, roof and flanks came from piecewise profile interpolation that eased to a zero tangent at every control point. Replaced it with natural cubic splines for the Model X, constraining long flat spans to avoid overshoot.
+- Paint and glass now share tangent-based normals, with a smooth crown between both halves. Cap smoothing reads the original normals consistently.
+- Increased Model X longitudinal sections from 80 to 112, with extra density at the nose and tail; doubled wheel-arch flare segments and spread the end taper down the front and rear flanks.
+- Lighting and specular highlights were already per pixel. Car paint uses flat colour without bump mapping or texture noise.
