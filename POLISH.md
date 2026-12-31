@@ -295,3 +295,9 @@ Findings:
 - Kite call height raised from py+28 to py+95.
 - Spire church: spire is dark slate instead of brown roof tile, tower darkened, corner pinnacles added, and the blank west face given a louvred belfry opening and a lower window.
 - Screenshots: shots/polish/round3/kite_chase.jpg, kite_left_crop.jpg, kite_right_crop.jpg, spire_before.jpg, spire_after.jpg, spire_west_after.jpg.
+
+### 2026-12-31 10:10 GMT — Model X quarter window, rear pillar and roof-rail edges
+- Rear quarter window trailing edge no longer hooks forward where it meets the roof rail. From the side it is a smooth rake; from the rear three-quarter the painted C-pillar no longer ends in a sharp upward point.
+- A stronger tail pinch was tried and rejected: it pulled the rear corners in but distorted the tail lamps.
+- Final pass now smooths contrast edges along their direction, which softens the stair-steps on the grey band above the red roof rail. Box headless software rendering slowed from about 16.2 fps to about 13 fps; 0 GL errors. Pi real-display cost not measured yet.
+- Screenshots: shots/polish/round3/mx_side_before_after.jpg, mx_rear_before_after.jpg, mx_quarter_before_after.jpg, mx_rail_before_after.jpg.
