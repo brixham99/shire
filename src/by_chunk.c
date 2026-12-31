@@ -141,43 +141,55 @@ static void hedge_cap(const vec3 *R, const vec3 *N, const float *Varc, int NS, v
     }
 }
 static void hedge_bank(const vec3 *P, int n, uint32_t seed) {
-    /* grassy bank / verge swelling up to the hedge foot */
-    if (n < 2) return;
-    int sl = BR.layer, sm = BR.mat; vec3 sc = BR.col;
-    BR.layer = L_WHEAT; BR.mat = M_OPAQUE;
-    for (int side = -1; side <= 1; side += 2) {
-        vec3 prev[4]; int have = 0;
-        for (int i = 0; i < n; i++) {
-            vec3 a = P[i > 0 ? i - 1 : 0], b = P[i < n - 1 ? i + 1 : n - 1];
-            float tx = b.x - a.x, tz = b.z - a.z, tl = sqrtf(tx * tx + tz * tz) + 1e-6f; tx /= tl; tz /= tl;
-            vec3 sd = v3(-tz * side, 0, tx * side);
-            double gx = P[i].x + CX0, gz = P[i].z + CZ0;
-            float lump = 0.75f + 0.5f * (float)vnd(gx / 4.5, gz / 4.5, 331 + seed % 17);
-            float h = 0.34f * lump, w = 1.55f * (0.85f + 0.3f * lump);
-            vec3 q[4];
-            q[0] = v3_add(P[i], v3_add(v3_scale(sd, 0.55f), v3(0, h, 0)));
-            q[1] = v3_add(P[i], v3_add(v3_scale(sd, 0.55f + w * 0.45f), v3(0, h * 0.72f, 0)));
-            q[2] = v3_add(P[i], v3_add(v3_scale(sd, 0.55f + w), v3(0, 0.02f, 0)));
-            q[3] = v3_add(P[i], v3_add(v3_scale(sd, 0.20f), v3(0, -0.05f, 0)));
-            if (have) {
-                for (int k = 0; k < 3; k++) {
-                    float shade = k == 0 ? 0.95f : k == 1 ? 0.82f : 0.62f;
-                    float vg = 0.82f + 0.36f * (float)vnd(gx / 1.7, gz / 1.7, 340);
-                    BR.col = v3(0.32f * shade * vg, 0.62f * shade * vg, 0.22f * shade * vg);
-                    vec3 nrm = v3_norm(v3(sd.x * 0.6f, 0.8f, sd.z * 0.6f));
-                    vec3 A = prev[k], B = prev[k + 1], C = q[k + 1], D = q[k];
-                    if (side > 0) {
-                        tri_n(A, B, C, nrm, nrm, nrm, 0, 0, 1, 0, 1, 1); tri_n(A, C, D, nrm, nrm, nrm, 0, 0, 1, 1, 0, 1);
-                    } else {
-                        tri_n(A, C, B, nrm, nrm, nrm, 0, 0, 1, 1, 1, 0); tri_n(A, D, C, nrm, nrm, nrm, 0, 0, 0, 1, 1, 1);
-                    }
-                }
+    /* low, rounded grass bank: tucked into the hedge and buried at its outer edge */
+    if(n<2)return;
+    int sl=BR.layer,sm=BR.mat;vec3 sc=BR.col;
+    BR.layer=L_WHEAT;BR.mat=M_OPAQUE;
+    enum { NB=6 };
+    for(int side=-1;side<=1;side+=2) {
+        vec3 prev[NB],prevC[NB],prevN[NB];int have=0;float prevU=0;
+        for(int i=0;i<n;i++) {
+            vec3 a=P[i>0?i-1:0],b=P[i<n-1?i+1:n-1];
+            float tx=b.x-a.x,tz=b.z-a.z,tl=sqrtf(tx*tx+tz*tz)+1e-6f;tx/=tl;tz/=tl;
+            vec3 sd=v3(-tz*side,0,tx*side);
+            double gx=P[i].x+CX0,gz=P[i].z+CZ0;
+            float lump=(float)vnd(gx/4.5,gz/4.5,331+seed%17);
+            float h=.17f+.10f*lump;
+            float w=1.05f+.40f*lump;
+            float ends=1;
+            if(i==0||i==n-1)ends=.35f;
+            h*=ends;
+            float u=(float)(gx*.707+gz*.707)/2.0f;
+            (void)u;
+            u=i?prevU+v3_len(v3_sub(P[i],P[i-1]))/2.0f:(float)(fmod(fabs(gx+gz),200.0)/2.0);
+            vec3 q[NB],c[NB],nn[NB];
+            for(int k=0;k<NB;k++) {
+                float t=(float)k/(NB-1);
+                float y=h*(1-smoothstepf(0,1,t))-.10f*smoothstepf(.65f,1,t);
+                float slope=-h*6*t*(1-t)/w;
+                q[k]=v3_add(P[i],v3_add(v3_scale(sd,.30f+w*t),v3(0,y,0)));
+                nn[k]=v3_norm(v3(-sd.x*slope,1,-sd.z*slope));
+                float broad=(float)vnd(gx/7.0,gz/7.0,340);
+                float shade=lerpf(.65f,.95f,smoothstepf(0,.65f,t));
+                c[k]=v3_scale(v3_lerp(v3(.29f,.52f,.20f),v3(.37f,.55f,.23f),broad),shade);
             }
-            memcpy(prev, q, sizeof q); have = 1;
+            if(have)for(int k=0;k<NB-1;k++) {
+                float v0=(float)k/(NB-1)*.7f,v1=(float)(k+1)/(NB-1)*.7f;
+                vec3 pts[4]={prev[k],prev[k+1],q[k+1],q[k]};
+                vec3 ns[4]={prevN[k],prevN[k+1],nn[k+1],nn[k]};
+                vec3 cs[4]={prevC[k],prevC[k+1],c[k+1],c[k]};
+                float uv[4][2]={{prevU,v0},{prevU,v1},{u,v1},{u,v0}};
+                int porder[6]={0,1,2,0,2,3},norder[6]={0,2,1,0,3,2};
+                int *order=side>0?porder:norder;
+                for(int j=0;j<6;j++){int z=order[j];vert(pts[z],ns[z],uv[z][0],uv[z][1],cs[z]);}
+            }
+            memcpy(prev,q,sizeof q);memcpy(prevC,c,sizeof c);memcpy(prevN,nn,sizeof nn);
+            prevU=u;have=1;
         }
     }
-    BR.layer = sl; BR.mat = sm; BR.col = sc;
+    BR.layer=sl;BR.mat=sm;BR.col=sc;
 }
+
 static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t seed, int lod, int cards) {
     (void)c; (void)cards;
     if (n < 2) return;
@@ -197,7 +209,7 @@ static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t
         float bush = (float)vnd(gx / 8.5, gz / 8.5, 301);
         float crown = ((float)vnd(gx / 1.7, gz / 1.7, 309) - 0.5f) * 0.55f + fmaxf(0.0f, (float)vnd(gx / 3.4, gz / 3.4, 311) - 0.55f) * 0.7f;
         float hh = H * runH * (0.78f + 0.28f * bush + crown);
-        if (hh > 2.05f) hh = 2.05f;
+        if (hh > 1.85f) hh = 1.85f + .30f * (1.0f - expf(-(hh - 1.85f) / .30f));
         float ww = W * (0.84f + 0.34f * lump + crown * 0.35f);
         float end_scale = (i == 0 || i == n - 1) ? 0.88f : 1.0f;
         hh *= end_scale; ww *= end_scale;
@@ -216,7 +228,8 @@ static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t
         }
         float u = len / 1.75f;
         float sp = (float)vnd(gx / 6.2, gz / 6.2, 313);   /* species patch: holly -> hawthorn -> field maple */
-        vec3 baseCol = sp < 0.35f ? v3(0.56f, 0.74f, 0.54f) : sp < 0.75f ? v3(0.80f, 0.92f, 0.68f) : v3(1.04f, 1.02f, 0.64f);
+        vec3 baseCol=v3_lerp(v3(.62f,.76f,.55f),v3(.80f,.91f,.67f),smoothstepf(.23f,.43f,sp));
+        baseCol=v3_lerp(baseCol,v3(.96f,.96f,.65f),smoothstepf(.65f,.85f,sp));
         if (i == 0) hedge_cap(R, N, Varc, NS, P[0], v3(-tx, 0, -tz), hh, ww, u, baseCol, 0);
         if (i) for (int k = 0; k < NS - 1; k++) {
             float nk = (float)vnd(gx / 3.8, gz / 3.8 + k * 0.7, 303);
@@ -449,6 +462,52 @@ static void cottage(const house *h, int lod) {
                 box(v3(x - ww - 0.24f, y + hh + 0.06f, D), v3(x + ww + 0.24f, y + hh + 0.18f, D + 0.58f));
             }
             (void)n;
+        }
+    }
+    /* ridge tiles, gutters and gable bargeboards define the roofline */
+    BR.mat=M_OPAQUE;BR.layer=rl;BR.col=roof==2?v3(.72f,.68f,.58f):v3(.65f,.64f,.61f);
+    tube(v3(-W-ov,E+rh+.025f,0),v3(W+ov,E+rh+.025f,0),roof==2?.22f:.12f,roof==2?.22f:.12f,6,.4f);
+    if(!lod) {
+        for(int side=-1;side<=1;side+=2) {
+            BR.layer=0;BR.col=v3(.12f,.13f,.12f);
+            tube(v3(-W-ov,E-ov*pitch-.12f,side*(D+ov)),v3(W+ov,E-ov*pitch-.12f,side*(D+ov)),.065f,.065f,6,1);
+            BR.layer=L_PLANK;BR.col=v3(.78f,.75f,.66f);
+            vec3 x0=v3(side*(W+ov+.01f),E-ov*pitch,0);
+            for(int face=-1;face<=1;face+=2) {
+                vec3 p0=v3(x0.x,E+rh+.02f,0),p1=v3(x0.x,E-ov*pitch+.02f,face*(D+ov));
+                tube(p0,p1,.065f,.065f,4,1);
+            }
+        }
+        BR.layer=0;BR.col=v3(.13f,.14f,.13f);
+        float dx=W-.12f;
+        tube(v3(dx,.0f,D+.10f),v3(dx,E-.25f,D+.10f),.045f,.045f,6,1);
+        tube(v3(dx,E-.25f,D+.10f),v3(dx,E-.12f-ov*pitch,D+ov),.045f,.045f,6,1);
+
+        /* cottage front garden: shrubs and flower beds flanking a short stone path */
+        int doorK=nw/2;
+        for(int k=0;k<nw;k++) {
+            float x=-W+(2*W)*(k+.5f)/nw;
+            if(k==doorK) {
+                BR.layer=L_STONE;BR.col=v3(.65f,.62f,.55f);
+                box(v3(x-.65f,-.20f,D+.02f),v3(x+.65f,.08f,D+.65f));
+                for(int j=0;j<3;j++) {
+                    float z=D+.85f+j*.48f;
+                    box(v3(x-.43f,-.15f,z-.19f),v3(x+.43f,.015f,z+.19f));
+                }
+                continue;
+            }
+            for(int j=0;j<3;j++) {
+                uint32_t hhsh=ihash(q,k*17+j,151);
+                float xx=x+(j-1)*.43f,zz=D+.52f+((hhsh&255)/255.f)*.18f;
+                BR.layer=L_HEDGE;BR.col=v3(.64f,.78f,.48f);
+                blob(v3(xx,.24f,zz),.32f,.38f,.30f,4,7,.18f,hhsh);
+                BR.layer=0;
+                BR.col=((q>>3)&1)?v3(.65f,.19f,.20f):v3(.72f,.64f,.39f);
+                for(int f=0;f<3;f++) {
+                    float ang=TAU*f/3.f+(hhsh%7);
+                    blob(v3(xx+cosf(ang)*.19f,.53f+(f%2)*.06f,zz+sinf(ang)*.15f),.085f,.065f,.085f,3,5,0,1);
+                }
+            }
         }
     }
     br_reset();

@@ -160,3 +160,8 @@ Findings:
 - Fixed exterior views: the widened first-person dashboard and pillars introduced in iteration 12 protruded through the Model X body. The Model X interior is now drawn only for the cockpit camera.
 - Trees: reduced solid canopy cores and distributed smaller, mostly tangential leaf sprays over the crown, replacing the spiky silhouette.
 - Iteration 13 verified on Pi real display: 3733 frames in 125.0 s (29.9 fps), 0 GL errors, 3729 flips over 7486 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated (4 blocks written, 0 write errors). Exited 0 to tty1; cage untouched.
+
+### Iteration 14 checkpoint
+- Lower, rounded grassy hedge banks blend into the verge instead of forming tall wedges.
+- Smooth colour transitions between hedgerow species and softly rounded hedge height peaks, retaining solid closed hedges.
+- Cottages gained roof ridges, gutters, downpipes, gable trim, front paths, shrubs and flowers.
