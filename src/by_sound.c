@@ -41,13 +41,21 @@ static void s_owl(float x, float y, float z) {     /* tawny: hoo ... hu-hoooo */
 }
 static void s_rook(float x, float y, float z) { for (int i = 0; i < 2 + (int)(mgs_arand() * 2); i++) s_tone(x, y, z, 1, 620, 480, 0.22f, 0.05f, i * 0.4f, 0, 0.6f, 0.7f, 0.4f); }
 static void s_sheep(float x, float y, float z) { s_tone(x, y, z, 1, 330, 290, 0.75f, 0.05f, 0, 7, 0.5f, 0.35f, 0.5f); }
+static void s_kite(float x, float y, float z) {  /* thin whistling red kite "weee-ooo" overhead */
+    s_tone(x, y, z, 1, 2550, 2820, 0.16f, 0.032f, 0.00f, 11, 0.18f, 0.04f, 0.55f);
+    s_tone(x, y, z, 1, 2820, 2050, 0.42f, 0.036f, 0.15f, 14, 0.18f, 0.04f, 0.60f);
+    if (mgs_arand() < 0.45f) {
+        s_tone(x, y, z, 1, 2650, 2350, 0.11f, 0.024f, 0.68f, 9, 0.15f, 0.03f, 0.55f);
+        s_tone(x, y, z, 1, 2580, 2220, 0.12f, 0.022f, 0.84f, 9, 0.15f, 0.03f, 0.55f);
+    }
+}
 
-static float A_t, A_bird = 1, A_owl = 6, A_sheep = 9;
+static float A_t, A_bird = 1, A_owl = 6, A_sheep = 9, A_kite = 24;
 static void snd_tick(float dt) {
     A_t += dt;
     float day = mgs_audio_ctl(C_DAY), night = mgs_audio_ctl(C_NIGHT), rain = mgs_audio_ctl(C_RAIN);
     float px = mgs_audio_ctl(C_PX), py = mgs_audio_ctl(C_PY), pz = mgs_audio_ctl(C_PZ);
-    A_bird -= dt; A_owl -= dt; A_sheep -= dt;
+    A_bird -= dt; A_owl -= dt; A_sheep -= dt; A_kite -= dt;
     float a = mgs_arange(0, 6.2832f), r = mgs_arange(15, 70);
     float x = px + cosf(a) * r, z = pz + sinf(a) * r, y = py + mgs_arange(2, 9);
     if (A_bird <= 0) {
@@ -56,6 +64,7 @@ static void snd_tick(float dt) {
     }
     if (A_owl <= 0) { A_owl = mgs_arange(8, 20); if (night > 0.6f && rain < 0.5f) s_owl(x, y + 4, z); }
     if (A_sheep <= 0) { A_sheep = mgs_arange(14, 40); if (day > 0.4f) s_sheep(px + cosf(a) * 120, py, pz + sinf(a) * 120); }
+    if (A_kite <= 0) { A_kite = mgs_arange(28, 65); if (day > 0.45f && rain < 0.3f) s_kite(px + cosf(a) * 55, py + 28, pz + sinf(a) * 55); }
 }
 static void snd_event(const mgs_aevent *e) {
     switch (e->type) {

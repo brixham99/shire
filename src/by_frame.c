@@ -249,40 +249,75 @@ static void kite_build(mesh *m, float t, float phase) {
 }
 static void draw_kites(void) {
     if (getenv("SH_NOKITE")) return;
-    float period = 78.0f;
-    float ph = fmodf(G.t + 18.0f, period);
     int force = getenv("SH_KITE") != 0;
-    if (!force && ph > 34.0f) return;
-    int two = ((int)floorf((G.t + 18.0f) / period) % 3) == 1;
-    if (force && getenv("SH_KITE2")) two = 1;
+    vec3 sd = sun_dir_at(G.tod);
+    if (!force && (sd.y < 0.05f || G.rain > 0.35f)) return;
     static mesh km;
     km.n = 0;
     if (!kiteVAO) { glGenVertexArrays(1, &kiteVAO); glGenBuffers(1, &kiteVBO); }
-    int nk = two ? 2 : 1;
-    for (int k = 0; k < nk; k++) {
-        float ang = G.t * 0.16f + k * 2.4f;
-        float rad = 26.0f + k * 9.0f;
-        double cx = G.px + sinf(G.yaw) * 70.0f + cosf(ang) * rad + cosf(G.yaw) * 48.0f;
-        double cz = G.pz + cosf(G.yaw) * 70.0f + sinf(ang) * rad - sinf(G.yaw) * 48.0f;
-        float cy = G.py + 20.0f + k * 3.0f;
-        float heading = G.yaw + 0.45f * sinf(ang); /* wings spread across the chase view */
-        mesh tmp; memset(&tmp, 0, sizeof tmp);
-        kite_build(&tmp, G.t, k * 1.3f);
-        for (int i = 0; i < tmp.n; i++) { tmp.v[i].p[0] *= 3.2f; tmp.v[i].p[1] *= 3.2f; tmp.v[i].p[2] *= 3.2f; }
-        float c = cosf(heading), sn = sinf(heading);
-        vec3 org = rel(cx, cy, cz);
-        for (int i = 0; i < tmp.n; i++) {
-            V v = tmp.v[i];
-            float x = v.p[0], z = v.p[2];
-            v.p[0] = org.x + x * c + z * sn;
-            v.p[2] = org.z - x * sn + z * c;
-            v.p[1] = org.y + v.p[1];
-            float nx = v.n[0], nz = v.n[2];
-            v.n[0] = nx * c + nz * sn;
-            v.n[2] = -nx * sn + nz * c;
-            mpush(&km, &v);
+
+    /* world-space thermals on a 320 m grid: natural circling independent of the car's yaw */
+    int ci0 = ifloor(G.px / 320.0), cj0 = ifloor(G.pz / 320.0);
+    for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++) {
+        int ci = ci0 + di, cj = cj0 + dj;
+        uint32_t kh = ihash(ci, cj, 777);
+        int is_here = (di == 0 && dj == 0);
+        if (!force && (kh % 11) >= 6) continue;
+        if (force && !is_here) continue;
+
+        double tx = (ci + 0.25 + 0.5 * ((kh & 255) / 255.0)) * 320.0;
+        double tz = (cj + 0.25 + 0.5 * (((kh >> 8) & 255) / 255.0)) * 320.0;
+        if (force && is_here) {
+            /* fixed world-space field thermal near scene 1's open field, independent of car yaw */
+            tx = 355.0; tz = 635.0;
         }
-        free(tmp.v);
+        double dtx = tx - G.px, dtz = tz - G.pz;
+        if (dtx * dtx + dtz * dtz > 340.0 * 340.0) continue;
+
+        int two = ((kh >> 16) % 3) == 0;
+        if (force && getenv("SH_KITE2")) two = 1;
+        int nk = two ? 2 : 1;
+        float dir = (kh & 512) ? 1.0f : -1.0f;
+        float base_y = terrain_nat(tx, tz) + (force ? 20.0f : 23.0f + ((kh >> 18) & 15) * 0.9f);
+
+        for (int k = 0; k < nk; k++) {
+            float rad = 28.0f + ((kh >> 22) & 7) * 2.2f + k * 9.0f;
+            float w = (0.14f + ((kh >> 25) & 7) * 0.014f) * dir;
+            float ang = (force ? 1.15f : ((kh & 1023) / 1023.0f) * TAU) + G.t * w + k * 2.5f;
+            double cx = tx + cosf(ang) * rad;
+            double cz = tz + sinf(ang) * rad;
+            float cy = base_y + k * 4.0f + 2.4f * sinf(G.t * 0.13f + k * 1.9f);
+
+            /* true flight tangent heading + banking roll into the turn */
+            float vx = -sinf(ang) * dir, vz = cosf(ang) * dir;
+            float heading = atan2f(vx, vz);
+            float bank = -0.42f * dir + 0.06f * sinf(G.t * 0.4f + k);
+            float scale = 3.8f;
+
+            mesh tmp; memset(&tmp, 0, sizeof tmp);
+            kite_build(&tmp, G.t, k * 1.7f + (kh & 15));
+            float cb = cosf(bank), sb = sinf(bank);
+            float c = cosf(heading), sn = sinf(heading);
+            vec3 org = rel(cx, cy, cz);
+            for (int i = 0; i < tmp.n; i++) {
+                V v = tmp.v[i];
+                float lx = v.p[0] * scale, ly = v.p[1] * scale, lz = v.p[2] * scale;
+                /* roll (bank) around local +z, then yaw around +y */
+                float rx = lx * cb - ly * sb;
+                float ry = lx * sb + ly * cb;
+                v.p[0] = org.x + rx * c + lz * sn;
+                v.p[1] = org.y + ry;
+                v.p[2] = org.z - rx * sn + lz * c;
+                float nrx = v.n[0] * cb - v.n[1] * sb;
+                float nry = v.n[0] * sb + v.n[1] * cb;
+                float nrz = v.n[2];
+                v.n[0] = nrx * c + nrz * sn;
+                v.n[1] = nry;
+                v.n[2] = -nrx * sn + nrz * c;
+                mpush(&km, &v);
+            }
+            free(tmp.v);
+        }
     }
     kiteN = km.n;
     if (!kiteN) return;
