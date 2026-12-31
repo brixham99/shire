@@ -53,6 +53,13 @@ static void build_tree(int type) {
         vec3 fork = v3(0.08f, P.trunk_h, 0.04f);
         tube(v3(0, -0.4f, 0), fork, P.trunk_r * 1.25f, P.trunk_r * 0.85f, sides, 0.3f);
         tube(fork, v3(0, lerpf(P.trunk_h, P.cy, lod == 2 ? 0.55f : 0.8f), 0), P.trunk_r * 0.85f, P.trunk_r * (lod == 2 ? 0.42f : 0.3f), sides, 0.3f);   /* the leader */
+        if (lod == 0) for (int k = 0; k < 5; k++) {
+            float a = TAU * k / 5.0f + type * .7f;
+            float reach = P.trunk_r * (2.5f + .4f * (k % 3));
+            tube(v3(cosf(a) * reach, -.22f, sinf(a) * reach),
+                 v3(cosf(a) * P.trunk_r * .25f, .65f + .15f * (k % 2), sinf(a) * P.trunk_r * .25f),
+                 P.trunk_r * .16f, P.trunk_r * .68f, 6, .3f);
+        }
         /* clump centres on the crown shell: one heart clump, the rest spread round it, upper half favoured */
         vec3 cc[20]; float cr[20] = { 0 };
         vec3 C = v3(0, P.cy, 0);
@@ -112,7 +119,7 @@ static void build_tree(int type) {
         for (int i = 0; i < m->n; i++) {
             V *v = &m->v[i]; if (v->m[1] != M_FOLIAGE) continue;
             vec3 rad = v3_norm(v3((v->p[0]) / P.rx, (v->p[1] - P.cy) / P.ry + 0.25f, (v->p[2]) / P.rx));
-            vec3 fn = v3_norm(v3(v->n[0] * 0.28f + rad.x * 0.72f, v->n[1] * 0.28f + rad.y * 0.72f, v->n[2] * 0.28f + rad.z * 0.72f));
+            vec3 fn = v3_norm(v3(v->n[0] * 0.52f + rad.x * 0.48f, v->n[1] * 0.52f + rad.y * 0.48f, v->n[2] * 0.52f + rad.z * 0.48f));
             v->n[0] = fn.x; v->n[1] = fn.y; v->n[2] = fn.z;
         }
         /* the solid part is drawn back-face culled; the leaf cards after it, two-sided */
@@ -788,21 +795,31 @@ static void build_modelx(void) {
     PANEL(1,-.40f,.40f,.335f,.335f,.015f,.015f,.009f,M_OPAQUE,0,v3(.03f,.03f,.03f),1);
     for(int side=-1;side<=1;side+=2) {
         /* slim swept headlamps: narrow by the nose, rising and widening toward the outer corners */
-        PANEL(1,side*.18f,side*.765f,.704f,.748f,.021f,.034f,.010f,M_OPAQUE,0,v3(.045f,.047f,.052f),1);
-        PANEL(1,side*.205f,side*.748f,.706f,.747f,.010f,.019f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
-        PANEL(1,side*.24f,side*.73f,.693f,.734f,.005f,.007f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
-        PANEL(1,side*.44f,side*.68f,.465f,.495f,.022f,.025f,.009f,M_OPAQUE,0,v3(.025f,.025f,.028f),1);
+        PANEL(1,side*.17f,side*.78f,.704f,.752f,.023f,.046f,.010f,M_OPAQUE,0,v3(.025f,.028f,.033f),1);
+        PANEL(1,side*.19f,side*.765f,.724f,.777f,.005f,.010f,.023f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
+        PANEL(1,side*.48f,side*.72f,.735f,.752f,.014f,.020f,.018f,M_LAMP,LAMP_HEAD,v3(.42f,.47f,.53f),1);
+        PANEL(1,side*.20f,side*.75f,.690f,.724f,.006f,.010f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
+        PANEL(1,side*.65f,side*.775f,.455f,.520f,.072f,.092f,.010f,M_OPAQUE,0,v3(.025f,.025f,.028f),1);
+        PANEL(1,side*.66f,side*.765f,.445f,.490f,.008f,.008f,.018f,M_CHROME,0,v3(.25f,.26f,.27f),1);
 
-        /* Original Model X: separate swept tail lamps at the rear quarters. */
-        PANEL(0,side*.34f,side*.78f,.965f,1.035f,.026f,.052f,.010f,M_OPAQUE,0,v3(.05f,.010f,.010f),1);
-        PANEL(0,side*.365f,side*.765f,.968f,1.032f,.016f,.036f,.018f,M_LAMP,LAMP_TAIL,v3(.90f,.035f,.018f),1);
-        PANEL(0,side*.52f,side*.67f,.995f,1.007f,.006f,.009f,.024f,M_LAMP,LAMP_REV,v3(.65f,.65f,.62f),1);
-        PANEL(0,side*.43f,side*.64f,.455f,.455f,.012f,.012f,.012f,M_LAMP,LAMP_TAIL,v3(.55f,.025f,.015f),1);
+        /* Swept, divided tail lamps: inner red strip, outer lamp and clear reversing section. */
+        PANEL(0,side*.31f,side*.795f,.955f,1.035f,.022f,.064f,.010f,M_OPAQUE,0,v3(.035f,.008f,.008f),1);
+        PANEL(0,side*.33f,side*.78f,.965f,1.065f,.009f,.015f,.023f,M_LAMP,LAMP_TAIL,v3(.90f,.035f,.018f),1);
+        PANEL(0,side*.46f,side*.775f,.957f,1.012f,.013f,.031f,.018f,M_LAMP,LAMP_TAIL,v3(.36f,.012f,.009f),1);
+        PANEL(0,side*.34f,side*.55f,.947f,.965f,.007f,.012f,.023f,M_LAMP,LAMP_TAIL,v3(.75f,.025f,.014f),1);
+        PANEL(0,side*.56f,side*.69f,.970f,1.005f,.010f,.014f,.025f,M_LAMP,LAMP_REV,v3(.50f,.51f,.50f),1);
+        PANEL(0,side*.71f,side*.78f,1.005f,1.025f,.012f,.014f,.025f,M_LAMP,LAMP_TAIL,v3(.90f,.035f,.018f),1);
+        PANEL(0,side*.46f,side*.72f,.465f,.480f,.022f,.020f,.010f,M_OPAQUE,0,v3(.025f,.023f,.024f),1);
+        PANEL(0,side*.48f,side*.70f,.465f,.480f,.009f,.009f,.018f,M_LAMP,LAMP_TAIL,v3(.55f,.025f,.015f),1);
     }
     PANEL(0,-.30f,.30f,.82f,.82f,.078f,.078f,.009f,M_OPAQUE,0,v3(.08f,.018f,.018f),0);
     PANEL(0,-.045f,.045f,1.105f,1.105f,.007f,.007f,.012f,M_CHROME,0,v3(.75f,.76f,.78f),0);
     PANEL(0,-.010f,.010f,1.070f,1.070f,.035f,.035f,.012f,M_CHROME,0,v3(.75f,.76f,.78f),0);
-    PANEL(0,-.60f,.60f,.37f,.37f,.040f,.040f,.010f,M_OPAQUE,0,v3(.03f,.03f,.032f),1);
+    PANEL(0,-.64f,.64f,.385f,.385f,.055f,.055f,.010f,M_OPAQUE,0,v3(.03f,.03f,.032f),1);
+    PANEL(0,-.38f,.38f,.350f,.350f,.016f,.016f,.018f,M_CHROME,0,v3(.38f,.39f,.40f),1);
+    PANEL(0,-.42f,.42f,.425f,.425f,.006f,.006f,.018f,M_OPAQUE,0,v3(.09f,.09f,.095f),1);
+    PANEL(1,-.40f,.40f,.400f,.400f,.007f,.007f,.018f,M_OPAQUE,0,v3(.10f,.10f,.105f),1);
+    PANEL(1,-.36f,.36f,.362f,.362f,.009f,.009f,.020f,M_CHROME,0,v3(.32f,.33f,.34f),1);
     #undef PANEL
     BR.m=body; br_reset();
 

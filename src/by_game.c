@@ -574,14 +574,17 @@ static void camera_update(mgs_input *in, float dt) {
         break; }
     case CAM_COCKPIT: case CAM_BONNET: {
         vec3 lp = G.cam_mode == CAM_COCKPIT ? v3(-0.36f, 1.34f, -0.28f) : v3(0, 1.22f, 1.85f);
-        float cp = cosf(G.pitch), sp = sinf(G.pitch);
-        float ly2 = lp.y * cp + lp.z * sp, lz2 = -lp.y * sp + lp.z * cp;
-        double cx = G.px + fx * lz2 + fz * lp.x, cz = G.pz + fz * lz2 - fx * lp.x;
-        float cy = G.py + ly2;
-        float yy = G.yaw + G.corb_y * 1.2f + G.cam_rev * (G.cam_mode == CAM_COCKPIT ? 2.6f : PI);
-        float pp = -G.pitch - (G.cam_mode == CAM_COCKPIT ? 0.12f : 0.05f) + G.corb_p;
-        cam = rel(cx, cy, cz); look = v3_add(cam, v3(sinf(yy) * cosf(pp) * 10, sinf(-pp) * 10 * -1 + 0, cosf(yy) * cosf(pp) * 10));
-        look.y = cam.y - sinf(pp) * 10;
+        /* Match the vehicle's basis so the dashboard stays fixed to the driver's view on cambers. */
+        vec3 f = v3(fx * cosf(G.pitch), sinf(G.pitch), fz * cosf(G.pitch));
+        vec3 l0 = v3(fz, 0, -fx), u0 = v3_cross(f, l0);
+        vec3 l = v3_add(v3_scale(l0, cosf(G.roll)), v3_scale(u0, sinf(G.roll)));
+        vec3 u = v3_cross(f, l);
+        vec3 eye = v3_add(v3_add(v3_scale(l, lp.x), v3_scale(u, lp.y)), v3_scale(f, lp.z));
+        cam = rel(G.px + eye.x, G.py + eye.y, G.pz + eye.z);
+        float yy = G.corb_y * 1.2f + G.cam_rev * (G.cam_mode == CAM_COCKPIT ? 2.6f : PI);
+        float pp = -(G.cam_mode == CAM_COCKPIT ? 0.12f : 0.05f) + G.corb_p;
+        vec3 dir = v3_add(v3_add(v3_scale(l, sinf(yy) * cosf(pp)), v3_scale(u, -sinf(pp))), v3_scale(f, cosf(yy) * cosf(pp)));
+        look = v3_add(cam, v3_scale(dir, 10));
         fov = G.cam_mode == CAM_COCKPIT ? 68 : 62;
         break; }
     case CAM_ROADSIDE: {

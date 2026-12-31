@@ -93,6 +93,21 @@ void main() {
     } else if (layer == 4) {
         strength = 0.35;
     }
+    if (layer == 8 || layer == 15 || layer == 16) {
+        vec2 wp = vP.xz + uOrg.xy;
+        float weather = texture(tNoise, wp / 5.5 + vec2(vP.y * .13, -.21)).r;
+        float fine = texture(tNoise, uv * .37).g;
+        alb *= mix(.79, 1.12, smoothstep(.22, .78, weather)) * mix(.93, 1.05, fine);
+        strength *= .55;
+    } else if (layer == 13) {
+        vec2 wp = vP.xz + uOrg.xy;
+        float lichen = texture(tNoise, wp / 3.7 + vP.y * .29).g;
+        alb *= mix(vec3(.80, .82, .76), vec3(1.10, 1.06, .94), lichen);
+        strength *= .65;
+    } else if (layer == 4) {
+        float grain = texture(tNoise, uv * vec2(.18, 1.8)).r;
+        alb *= mix(.82, 1.10, grain);
+    }
     if (layer == 19) {
         alb = a.rgb * vC.rgb; rough = 0.30; spec = 0.25; ao = 1.0; strength = 0.0; porous = 0.0;
         /* number-plate illumination when the vehicle's lights are on */

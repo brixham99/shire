@@ -205,7 +205,12 @@ static void render_frame(float aspect) {
     vec3 cam = G.cam, look = G.look;
     float nearp = G.cam_mode == CAM_COCKPIT ? 0.05f : G.cam_mode == CAM_BONNET ? 0.08f : 0.2f;
     mat4 proj = m4_perspective(G.fov * PI / 180, aspect, nearp, 4200);
-    mat4 view = m4_look_at(cam, look, v3(0, 1, 0));
+    vec3 cameraUp = v3(0, 1, 0);
+    if (G.cam_mode == CAM_COCKPIT || G.cam_mode == CAM_BONNET) {
+        mat4 vm = veh_matrix(v3(0, 0, 0), G.yaw, G.pitch, G.roll);
+        cameraUp = v3(vm.m[4], vm.m[5], vm.m[6]);
+    }
+    mat4 view = m4_look_at(cam, look, cameraUp);
     R.vp = m4_mul(proj, view); m4_frustum(&R.vp, R.fr);
     mat4 ivp = m4_inverse(R.vp);
     /* shadow map: an orthographic box around the view, snapped to texels so it does not shimmer */
