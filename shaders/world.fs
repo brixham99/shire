@@ -124,6 +124,11 @@ void main() {
         alb = vec3(0.05, 0.06, 0.07); rough = 0.08; spec = 1.2; strength = 0.0; porous = 0.0;
         add = vec3(1.0, 0.62, 0.3) * step(0.45, emis) * uMisc.x * 2.2 * (0.7 + 0.6 * emis);
     }
+    if (mat == 13) {   /* pub sign lanterns: warm light only at night */
+        alb = pow(max(alb, vec3(0.0)), vec3(1.65));
+        add = alb * vec3(1.0, 0.80, 0.55) * emis * uMisc.x * 0.80;
+        rough = 0.65; spec = 0.04; porous = 0.15; strength = 0.0; ao = 1.0;
+    }
     if (mat == 2) add = vC.rgb * emis * 6.0;
     if (uMode.z > 0.5 && !gl_FrontFacing) { alb = vec3(0.045, 0.043, 0.04); rough = 0.9; spec = 0.05; N = -N; strength = 0.0; add = vec3(0.0); mat = 0; }
 #ifdef TREE

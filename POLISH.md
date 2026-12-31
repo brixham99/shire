@@ -301,3 +301,6 @@ Findings:
 - A stronger tail pinch was tried and rejected: it pulled the rear corners in but distorted the tail lamps.
 - Final pass now smooths contrast edges along their direction, which softens the stair-steps on the grey band above the red roof rail. Box headless software rendering slowed from about 16.2 fps to about 13 fps; 0 GL errors. Pi real-display cost not measured yet.
 - Screenshots: shots/polish/round3/mx_side_before_after.jpg, mx_rear_before_after.jpg, mx_quarter_before_after.jpg, mx_rail_before_after.jpg.
+
+### 2026-12-31 10:32 GMT — Traditional painted pub signs
+- Replaced the rectangular text-only pub signs with ten procedural double-sided pictorial boards, each matching its pub name. Dark timber frames, gold or cream serif lettering, scrolled wrought-iron brackets, timber roadside posts or wall mounts, lanterns for night lighting, and a small rigid swing in the shader.

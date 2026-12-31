@@ -36,7 +36,9 @@ void main() {
     vC = aC;
 #endif
     float wind = aM.z / 255.0;
-    if (wind > 0.0) {
+    if (int(aM.y + 0.5) == 13) {
+        P = pubSwing(P, aUV, wind);
+    } else if (wind > 0.0) {
         float t = uCam.w, ws = 0.25 + uWx.w;
         vec3 W = P + vec3(uOrg.x, 0.0, uOrg.y);
         float ph = W.x * 0.13 + W.z * 0.11;

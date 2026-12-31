@@ -891,49 +891,6 @@ static void gable_end(float x, float zb, float eaves, float ridge, int face, int
     else tri_n(a, b, c, n, n, n, -zb / sc, -eaves / sc, zb / sc, -eaves / sc, 0, -ridge / sc);
 }
 
-/* 5x7 capitals for pub signs */
-static const char *glyph5(char ch) {
-    switch (ch) {
-    case 'A': return "01110100011000111111100011000110001";
-    case 'B': return "11110100011000111110100011000111110";
-    case 'C': return "01110100011000010000100001000101110";
-    case 'D': return "11100100101000110001100011001011100";
-    case 'E': return "11111100001000011110100001000011111";
-    case 'F': return "11111100001000011110100001000010000";
-    case 'G': return "01110100011000010111100011000101110";
-    case 'H': return "10001100011000111111100011000110001";
-    case 'I': return "11111001000010000100001000010011111";
-    case 'K': return "10001100101010011000101001001010001";
-    case 'L': return "10000100001000010000100001000011111";
-    case 'M': return "10001110111010110001100011000110001";
-    case 'N': return "10001110011010110011100011000110001";
-    case 'O': return "01110100011000110001100011000101110";
-    case 'P': return "11110100011000111110100001000010000";
-    case 'R': return "11110100011000111110101001001010001";
-    case 'S': return "01111100001000001110000010000111110";
-    case 'T': return "11111001000010000100001000010000100";
-    case 'U': return "10001100011000110001100011000101110";
-    case 'V': return "10001100011000110001010100101000100";
-    case 'W': return "10001100011000110001101011101110001";
-    case 'X': return "10001100010101000100010101000110001";
-    case 'Y': return "10001100010101000100001000010000100";
-    default: return 0;
-    }
-}
-static void sign_text(const char *txt, float cx, float cy, float z, int face, float px, vec3 col) {
-    int n = (int)strlen(txt); float w = n * 6 * px;
-    BR.layer = 0; BR.mat = M_OPAQUE; BR.col = col;
-    for (int i = 0; i < n; i++) {
-        const char *g = glyph5(txt[i]);
-        if (g) for (int r = 0; r < 7; r++) for (int c = 0; c < 5; c++) if (g[r * 5 + c] == '1') {
-            float off = (i * 6 + c) * px - w * 0.5f;
-            float gx = face > 0 ? cx + off : cx - off - px;
-            float gy = cy + (3 - r) * px;
-            wall_quad(gx, gy - px, gx + px, gy, z, face);
-        }
-    }
-}
-
 static void church(const landmark *L, int lod) {
     uint32_t q = L->h;
     br_place((float)(L->x - CX0), L->y, (float)(L->z - CZ0), L->yaw, 1);
@@ -1149,8 +1106,7 @@ static void church(const landmark *L, int lod) {
     br_reset();
 }
 
-static const char *PUB_LINE1[] = { "THE RED", "THE", "THE", "THE WHITE", "THE", "THE", "THE ROYAL", "THE GREEN", "FOX AND", "THE" };
-static const char *PUB_LINE2[] = { "LION", "PLOUGH", "CROWN", "HART", "BELL", "SWAN", "OAK", "MAN", "HOUNDS", "GEORGE" };
+#include "by_pubsign.c"
 
 static void picnic_bench(float x, float z) {
     BR.layer = L_PLANK; BR.mat = M_OPAQUE; BR.uvs = 1.6f; BR.col = v3(0.62f, 0.46f, 0.30f);
@@ -1258,27 +1214,8 @@ static void pub(const landmark *L, int lod) {
         hanging_basket(W - 0.7f, 2.55f, D + 0.34f);
     }
 
-    /* readable two-line hanging pub sign on a stout post at road height (front-left) */
-    int ni = (q >> 9) % (sizeof PUB_LINE1 / sizeof *PUB_LINE1);
-    const char *l1 = PUB_LINE1[ni], *l2 = PUB_LINE2[ni];
-    int maxlen = (int)strlen(l1); if ((int)strlen(l2) > maxlen) maxlen = (int)strlen(l2);
-    float sx = -W - 1.2f, sz = D + 3.2f;
-    float bw = fmaxf(1.8f, maxlen * 6 * 0.068f + 0.36f);
-    float bh = 1.48f, by0 = 2.35f, by1 = by0 + bh;
-    /* stout timber post + cross-arm */
-    BR.layer = L_PLANK; BR.col = v3(0.22f, 0.16f, 0.11f);
-    box(v3(sx - bw * 0.5f - 0.30f, -0.4f, sz - 0.11f), v3(sx - bw * 0.5f - 0.08f, by1 + 0.42f, sz + 0.11f));
-    box(v3(sx - bw * 0.5f - 0.12f, by1 + 0.16f, sz - 0.06f), v3(sx + bw * 0.5f + 0.15f, by1 + 0.30f, sz + 0.06f));
-    /* hanging board: gold frame + dark racing-green/burgundy face, text on BOTH sides */
-    BR.layer = 0; BR.col = v3(0.82f, 0.70f, 0.34f);
-    box(v3(sx - bw * 0.5f - 0.06f, by0 - 0.06f, sz - 0.06f), v3(sx + bw * 0.5f + 0.06f, by1 + 0.06f, sz + 0.06f));
-    vec3 boardc = ((q >> 8) & 1) ? v3(0.08f, 0.22f, 0.14f) : v3(0.32f, 0.09f, 0.10f);
-    BR.col = boardc;
-    box(v3(sx - bw * 0.5f, by0, sz - 0.075f), v3(sx + bw * 0.5f, by1, sz + 0.075f));
-    sign_text(l1, sx, by0 + bh * 0.70f, sz + 0.09f,  1, 0.068f, v3(0.98f, 0.90f, 0.56f));
-    sign_text(l2, sx, by0 + bh * 0.28f, sz + 0.09f,  1, 0.074f, v3(0.98f, 0.90f, 0.56f));
-    sign_text(l1, sx, by0 + bh * 0.70f, sz - 0.09f, -1, 0.068f, v3(0.98f, 0.90f, 0.56f));
-    sign_text(l2, sx, by0 + bh * 0.28f, sz - 0.09f, -1, 0.074f, v3(0.98f, 0.90f, 0.56f));
+    /* traditional pictorial inn sign, on a timber post or bracketed from the wall */
+    traditional_pub_sign(L, lod, W, D);
 
     /* front terrace + picnic benches */
     BR.layer = L_GRAVEL; BR.col = v3(0.86f, 0.82f, 0.74f); BR.uvs = 2.5f;

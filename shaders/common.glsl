@@ -24,6 +24,14 @@ uniform mediump sampler2DArray tDet;
 uniform mediump sampler2D tNoise;
 uniform highp sampler2DShadow tShadow;
 
+/* rigid swing of a hanging inn sign; uv stores the board normal and its phase */
+vec3 pubSwing(vec3 P, vec2 uv, float w) {
+    float a = sin(uCam.w * 1.15 + uv.y) * (0.030 + 0.018 * min(uWx.w, 2.0));
+    float d = w * 2.2;
+    P.xz += vec2(cos(uv.x), sin(uv.x)) * sin(a) * d;
+    P.y += (1.0 - cos(a)) * d;
+    return P;
+}
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 
 /* the sky seen along a direction (also used for reflections) */

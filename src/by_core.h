@@ -13,7 +13,7 @@
 
 /* one vertex for everything lit: world-space position & normal, uv, tint, material */
 typedef struct { float p[3], n[3], uv[2]; uint8_t c[4]; uint8_t m[4]; } V;   /* m: layer, material, wind, emissive */
-enum { M_OPAQUE = 0, M_FOLIAGE = 1, M_EMISSIVE = 2, M_GLASS = 3, M_PAINT = 4, M_CHROME = 5, M_LAMP = 6, M_HEDGE = 7, M_CARD = 8, M_WATER = 9, M_TYRE = 10, M_WINDOW = 11, M_GLOSS = 12 };
+enum { M_OPAQUE = 0, M_FOLIAGE = 1, M_EMISSIVE = 2, M_GLASS = 3, M_PAINT = 4, M_CHROME = 5, M_LAMP = 6, M_HEDGE = 7, M_CARD = 8, M_WATER = 9, M_TYRE = 10, M_WINDOW = 11, M_GLOSS = 12, M_PUBSIGN = 13 };
 
 typedef struct { V *v; int n, cap; uint8_t *d; } mesh;
 static __thread uint8_t g_detail;   /* set while crafting geometry that far LODs may drop */

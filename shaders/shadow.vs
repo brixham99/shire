@@ -1,5 +1,6 @@
 layout(location = 0) in vec3 aP;
 layout(location = 4) in vec4 aM;
+layout(location = 2) in vec2 aUV;
 #ifdef TREE
 layout(location = 5) in vec4 iP;
 layout(location = 6) in vec4 iR;
@@ -22,5 +23,6 @@ void main() {
 #else
     vec3 P = (uModel * vec4(aP, 1.0)).xyz;
 #endif
+    if (int(aM.y + 0.5) == 13) P = pubSwing(P, aUV, aM.z / 255.0);
     gl_Position = uSM * vec4(P, 1.0);
 }
