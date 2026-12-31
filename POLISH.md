@@ -138,3 +138,9 @@ Findings:
 - Pi: tty1 active, only cage running, no shire process.
 - Box can build and render The Shire headless (software GL), used for fast iteration; Pi real display used for verification before shipping.
 - Review shots (box, uncommitted tree): side profile still has a blunt, tall nose and a steep rear hatch; cockpit has large pale grey panels across the top corners; scene 8 left hedge is flat-topped and boxy; trees still read as lumpy blobs.
+
+### 01:05 UK — b4c923f verified on the Pi
+- Reviewed the 00:30–00:45 uncommitted work and kept it: hedge cap 2.15 m, textured grass bank, walnut dash strip, rounder nose, leaf cards further out.
+- Further changes in b4c923f: longer Model X bonnet and smoother roof arc, dividing B/C pillars removed so the side glass is one continuous window, interior A-pillars pulled inside the body (they had been drawing as stray rods outside it), wider headlights, more continuous rear light bar, lumpier and rounder hedge tops.
+- Real-display autopilot in ~/shire-polish-test: 8799 frames in 295.1 s (29.8 fps), 0 GL errors, 8795 flips over 17693 vblanks (0 busy retries, 0 dropped). Exited status 0, returned to tty1, cage untouched.
+- Still open: nose a little tall and blunt, rear side glass rounded rather than tapering to a point, tailgate boxy, pale streak on the windscreen, cockpit has two thin black lines, trees still lumpy.
