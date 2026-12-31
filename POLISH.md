@@ -238,3 +238,11 @@ Findings:
 - Model X: bonnet shut lines and tailgate outline projected onto the body, slightly broader headlamps, darker brake discs and wheel spokes, clearer paint reflections.
 - Trees vary individually in crown width, height and lean, with matching shadows.
 - Iteration 25 verified on Pi real display (c188a46): 3727 frames in 125.0 s (29.8 fps), 0 GL errors, 3723 flips over 7468 vblanks (0 busy retries, 0 dropped). Ready in 1.38 s. Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 26 checkpoint
+- Cockpit and bonnet cameras now follow the car's roll, so the dashboard stays fixed in the driver's view on cambers.
+- Model X: layered headlamps and tail lamps, darker front bumper intakes, and a divided rear bumper with a subtle trim strip.
+- Trees: nearer crowns keep more of their own clump shading, and trunks have short root flares.
+- Roofs, dry-stone walls and timber have softer weathering, without changing the asset pack.
+- Iteration 26 verified on Pi real display (bb587b1): 3736 frames in 125.0 s (29.9 fps), 0 GL errors, 3732 flips over 7487 vblanks (0 busy retries, 0 dropped). Ready in 0.95 s. Audio sound-server stall at exit repeated. Returned to tty1; cage untouched.
+- The generated shader header was regenerated after this build so it matches shaders/world.fs; the Pi Makefile rebuilds that header from the shader sources.
