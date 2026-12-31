@@ -210,3 +210,8 @@ Findings:
 - Model X: lowered the nose again and reduced its forward bulge, so the side profile tapers more like the reference wedge. Headlamps stay on the nose face; the front plate stays white.
 - Trees: distant crowns now show a trunk and leaf sprays, and mid-distance crowns have more, smaller leaf sprays, so outlines are a little more ragged.
 - Iteration 20 verified on Pi real display (102c7b3): 3736 frames in 125.0 s (29.9 fps), 0 GL errors, 3732 flips over 7485 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 21 checkpoint
+- Model X: compared with the reference photos, the nose and tail are taller and fuller, and the rear glass extends closer to the tailgate, reducing the broad red shelf behind the glass. Headlamps, tail lamps and rear lip follow the new body; the upper nose sweeps back.
+- Trees: solid crown cores now use a dense tileable foliage texture instead of smeared patches of the cut-out leaf atlas.
+- Iteration 21 verified on Pi real display (9f29123): 3734 frames in 125.0 s (29.9 fps), 0 GL errors, 3730 flips over 7478 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
