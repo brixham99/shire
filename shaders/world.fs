@@ -22,12 +22,11 @@ void main() {
 #endif
 #endif
     vec4 a = texture(tAlb, vec3(uv, float(layer)));
-    vec4 d = texture(tDet, vec3(uv, float(layer)));
+#ifdef CARDS
+    if (a.a < 0.5) discard;   /* discard before detail fetch and lighting: cuts alpha-overdraw cost in woodland */
+#endif
 #ifdef TREE
     {   /* trees: a lean foliage path (they are drawn in their thousands, with plenty of overdraw) */
-#ifdef CARDS
-        if (a.a < 0.5) discard;
-#endif
         vec3 alb = a.rgb * vC.rgb * 1.3;
         if (mat == 1) { alb = a.rgb * vC.rgb * 2.7 + vC.rgb * 0.10; }
         if (mat == 1 || mat == 8) {   /* dappled light through the canopy */
@@ -38,16 +37,20 @@ void main() {
         float leaf = (mat == 1 || mat == 8) ? 1.0 : 0.0;
         alb *= mix(1.0, mix(0.72, 1.08, smoothstep(-0.85, 0.75, N.y)), leaf);
         float ndl = max(dot(N, uSun.xyz), 0.0), back = max(-dot(N, uSun.xyz), 0.0) * 0.6 * leaf;
-        float sh = dist < 70.0 ? shadowAt(vP, N) : 1.0;
+#ifdef CARDS
+        float sh = dist < 34.0 ? shadowAt(vP, N) : 1.0;
+        float ao = 0.85;
+#else
+        float sh = dist < 52.0 ? shadowAt(vP, N) : 1.0;
+        float ao = 0.7 + 0.3 * texture(tDet, vec3(uv, float(layer))).b;
+#endif
         vec3 amb = uSky.rgb * (0.6 + 0.4 * N.y) * 0.85 + uHor.rgb * 0.25 * (1.0 - abs(N.y));
-        vec3 col = alb * (uSunCol.rgb * sh * (ndl + back * 0.55) + amb * (0.7 + 0.3 * d.b) + headlights(vP, N));
+        vec3 col = alb * (uSunCol.rgb * sh * (ndl + back * 0.55) + amb * ao + headlights(vP, N));
         oC = vec4(fogApply(col, vP, V), 1.0);
         return;
     }
 #endif
-#ifdef CARDS
-    if (a.a < 0.5) discard;   /* only the card passes carry a discard: it would cost every other draw its early depth test */
-#endif
+    vec4 d = texture(tDet, vec3(uv, float(layer)));
     vec3 alb = a.rgb * vC.rgb * 1.3;
     float rough = 0.8, spec = 0.15, ao = d.b, trans = 0.0, porous = 1.0, strength = 0.8;
     vec3 add = vec3(0.0);

@@ -3,7 +3,8 @@
  * Everything is built from the brush in by_core.h at start-up. Vehicle local space: +z forward, +x left, y up. */
 
 /* ---------------------------------------------------------------- trees */
-typedef struct { mesh m[3]; int cut[3]; float h; } ttemplate;
+#define NTREELOD 4
+typedef struct { mesh m[NTREELOD]; int cut[NTREELOD]; float h; } ttemplate;
 static ttemplate TT[NTT];
 static void canopy_cards(vec3 c, float rx, float ry, float rz, int n, int tile, float size, vec3 col, uint32_t seed) {
     int sl = BR.layer, sm = BR.mat; BR.layer = L_TREELEAF; BR.mat = M_CARD;
@@ -45,14 +46,14 @@ static void build_tree(int type) {
     case T_WILLOW:P = (typeof(P)){ 2.0f, 0.5f, 5.6f, 4.6f, 3.0f, 2.1f, 16, rgb(118, 136, 84), rgb(108, 98, 84), 3, 1.0f }; break;
     default:      P = (typeof(P)){ 2.4f, 0.26f, 4.9f, 2.7f, 2.1f, 1.35f, 14, rgb(70, 90, 40), rgb(92, 82, 70), 0, 0.0f }; break;
     }
-    for (int lod = 0; lod < 3; lod++) {
+    for (int lod = 0; lod < NTREELOD; lod++) {
         mesh *m = &TT[type].m[lod]; BR.m = m; br_reset();
         uint32_t seed = 900 + type * 17;
         BR.layer = L_BARK; BR.mat = M_OPAQUE; BR.col = P.bark;
         int sides = lod == 0 ? 9 : lod == 1 ? 6 : 4;
         vec3 fork = v3(0.08f, P.trunk_h, 0.04f);
         tube(v3(0, -0.4f, 0), fork, P.trunk_r * 1.25f, P.trunk_r * 0.85f, sides, 0.3f);
-        tube(fork, v3(0, lerpf(P.trunk_h, P.cy, lod == 2 ? 0.55f : 0.8f), 0), P.trunk_r * 0.85f, P.trunk_r * (lod == 2 ? 0.42f : 0.3f), sides, 0.3f);   /* the leader */
+        if (lod < 3) tube(fork, v3(0, lerpf(P.trunk_h, P.cy, lod == 2 ? 0.55f : 0.8f), 0), P.trunk_r * 0.85f, P.trunk_r * (lod == 2 ? 0.42f : 0.3f), sides, 0.3f);   /* the leader */
         if (lod == 0) for (int k = 0; k < 5; k++) {
             float a = TAU * k / 5.0f + type * .7f;
             float reach = P.trunk_r * (2.5f + .4f * (k % 3));
@@ -87,28 +88,40 @@ static void build_tree(int type) {
             tube(mid, tip, P.trunk_r * 0.34f, P.trunk_r * 0.14f, lod ? 4 : 5, 0.3f);
         }
         BR.layer = L_TREELEAF; BR.mat = M_FOLIAGE;
-        if (lod == 2) {   /* far: overlapping crown masses with an uneven outline */
+        if (lod == 3) {   /* very far & shadow: compact solid crown dome + 3 shoulder masses, no cards */
+            BR.col = v3_scale(P.leaf, .68f);
+            blob(v3(0, P.cy, 0), P.rx * .86f, P.ry * .88f, P.rx * .86f, 4, 6, .20f, seed);
+            for (int k = 0; k < 3; k++) {
+                int ci = (1 + k * 4) % P.clumps;
+                if (ci == 0) ci = 1;
+                BR.col = v3_scale(P.leaf, .72f + .06f * k);
+                float r = cr[ci] * 1.28f;
+                vec3 c = cc[ci];
+                c.x *= 1.05f; c.z *= 1.05f;
+                blob(c, r * 0.96f, r * (P.droop > 0 ? 1.22f : 0.78f), r * 0.88f, 3, 6, .28f, seed + ci + k);
+            }
+        } else if (lod == 2) {   /* far: overlapping crown masses with an uneven outline */
             BR.col = v3_scale(P.leaf, .62f);
-            blob(v3(0, P.cy, 0), P.rx * .70f, P.ry * .78f, P.rx * .70f, 5, 8, .16f, seed);
-            for (int k = 0; k < 6; k++) {
-                int ci = (1 + k * 2) % P.clumps;
+            blob(v3(0, P.cy, 0), P.rx * .74f, P.ry * .80f, P.rx * .74f, 4, 6, .18f, seed);
+            for (int k = 0; k < 4; k++) {
+                int ci = (1 + k * 3) % P.clumps;
                 if (ci == 0) ci = 1;
                 BR.col = v3_scale(P.leaf, .68f + .06f * (k % 4));
-                float r = cr[ci] * (1.05f + 0.18f * (k % 3));
+                float r = cr[ci] * (1.14f + 0.16f * (k % 3));
                 vec3 c = cc[ci];
-                c.x *= 1.12f; c.z *= 1.12f;
-                blob(c, r * (0.92f + 0.10f * (k % 2)), r * (P.droop > 0 ? 1.25f : 0.70f + 0.12f * (k % 3)), r * (0.78f + 0.10f * (k & 1)), 5, 8, .34f, seed + ci + k);
+                c.x *= 1.10f; c.z *= 1.10f;
+                blob(c, r * (0.94f + 0.10f * (k % 2)), r * (P.droop > 0 ? 1.25f : 0.74f + 0.12f * (k % 3)), r * (0.82f + 0.10f * (k & 1)), 4, 6, .32f, seed + ci + k);
             }
         } else for (int k = 0; k < P.clumps; k++) {
             if (lod == 1 && k > 0 && (k % 3) == 2) continue;
             uint32_t h = ihash(k, seed, 402);
-            float r = cr[k] * (lod == 1 ? 1.12f : 1.0f);
+            float r = cr[k] * (lod == 1 ? 1.14f : 1.0f);
             /* self-shading: clumps low and inside the crown are darker */
             float up = clampf((cc[k].y - (P.cy - P.ry)) / (P.ry * 2.0f), 0, 1);
             float out = clampf(v3_len(v3_sub(cc[k], C)) / fmaxf(P.rx, P.ry), 0, 1);
             float sh = 0.5f + 0.35f * up + 0.2f * out;
             BR.col = v3_scale(P.leaf, sh * (0.9f + 0.2f * ((h >> 8) & 255) / 255.f));
-            int la = lod == 0 ? 9 : 6, lo = lod == 0 ? 14 : 8;
+            int la = lod == 0 ? 7 : 4, lo = lod == 0 ? 10 : 6;
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
             vec3 c = cc[k]; if (P.droop > 0) c.y -= r * 0.25f;
             float core = lod == 0 ? .94f : .92f;
@@ -124,18 +137,12 @@ static void build_tree(int type) {
         }
         /* the solid part is drawn back-face culled; the leaf cards after it, two-sided */
         TT[type].cut[lod] = m->n;
-        if (lod == 2) for (int k = 0; k < 8; k++) {
-            int ci = (k * 2 + 1) % P.clumps;
-            if (ci == 0) ci = 1;
-            float r = cr[ci] * 1.15f;
-            canopy_cards(cc[ci], r, r * (P.droop > 0 ? 1.2f : 0.9f), r, 7, P.tile, r * 0.85f, P.leaf, seed * 17 + k);
-        }
         if (lod < 2) for (int k = 0; k < P.clumps; k++) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 40 : 58, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .50f, P.leaf, seed * 31 + k);
-            else canopy_cards(cc[k], r * 1.06f, ry * 1.06f, r * 1.06f, 18, P.tile, r * .62f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 26 : 34, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .56f, P.leaf, seed * 31 + k);
+            else canopy_cards(cc[k], r * 1.06f, ry * 1.06f, r * 1.06f, 8, P.tile, r * .76f, P.leaf, seed * 31 + k);
         }
     }
     TT[type].h = P.cy + P.ry * 1.1f;

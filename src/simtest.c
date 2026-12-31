@@ -11,7 +11,7 @@ int main(int argc, char **argv) {
     double t0 = now_s();
     build_models();
     printf("models %.2fs  modelx body %d glass %d inner %d wheel %d\n", now_s() - t0, VM[0].body.n, VM[0].glass.n, VM[0].inner.n, VM[0].wheel.n);
-    for (int t = 0; t < NTT; t++) printf("tree %d lods %d %d %d\n", t, TT[t].m[0].n, TT[t].m[1].n, TT[t].m[2].n);
+    for (int t = 0; t < NTT; t++) printf("tree %d lods %d %d %d %d\n", t, TT[t].m[0].n, TT[t].m[1].n, TT[t].m[2].n, TT[t].m[3].n);
     t0 = now_s();
     game_init();
     printf("init %.2fs at %.1f %.1f y %.1f\n", now_s() - t0, G.px, G.pz, G.py);

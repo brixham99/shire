@@ -3,7 +3,7 @@
 
 static int g_nohud; static int g_skip; static float g_exposure = 0.85f;
 typedef struct { float x, y, z, s, yaw, hue, a, b; } tiv;
-static tiv TI[24000]; static int tcount[NTT][3], tstart[NTT][3];
+static tiv TI[24000]; static int tcount[NTT][NTREELOD], tstart[NTT][NTREELOD];
 
 static inline vec3 v3mix(vec3 a, vec3 b, float t) { return v3_lerp(a, b, clampf(t, 0, 1)); }
 static struct { vec3 sun, sund, sunc, sky, hor, fog, moon; float day, night, dens, fall, sh, moonb, expo, hl; } L;
@@ -133,7 +133,7 @@ static void draw_vehicle(const vdraw *d, int prog, int part) {
 
 static float tdist[24000];
 static int tdcmp(const void *a, const void *b) { float x = tdist[*(const int *)a], y = tdist[*(const int *)b]; return (x > y) - (x < y); }
-static int g_tlod = -1; static float g_tmax = 400;
+static int g_tlod = -1; static float g_tmax = 300;
 static void gather_trees(vec3 cam, int shadow, const plane *fr, float maxd) {
     int total = 0;
     memset(tcount, 0, sizeof tcount);
@@ -150,7 +150,7 @@ static void gather_trees(vec3 cam, int shadow, const plane *fr, float maxd) {
             if (d > maxd) continue;
             float rr = 7.5f * t->s;
             if (!sphere_in_frustum(fr, v3(x, y + 6 * t->s, z), rr)) continue;
-            int lod = shadow ? 2 : d < 36 ? 0 : d < 120 ? 1 : 2;
+            int lod = shadow ? 3 : d < 26 ? 0 : d < 62 ? 1 : d < 125 ? 2 : 3;
             if (g_tlod >= 0 && !shadow) lod = g_tlod;
             TI[n] = (tiv){ x, y, z, t->s, t->yaw, t->hue / 255.0f, 0, 0 }; tdist[n] = d;
             tt[n] = t->type; tlod[n] = (uint8_t)lod; n++;
@@ -158,10 +158,10 @@ static void gather_trees(vec3 cam, int shadow, const plane *fr, float maxd) {
         }
     }
     (void)tl; (void)tc;
-    if (getenv("SH_TREEDBG")) { static int fr; if (!shadow && ++fr % 120 == 60) { int c0 = 0, c1 = 0, c2 = 0; for (int t = 0; t < NTT; t++) { c0 += tcount[t][0]; c1 += tcount[t][1]; c2 += tcount[t][2]; } fprintf(stderr, "shire: trees %d near, %d mid, %d far\n", c0, c1, c2); } }
+    if (getenv("SH_TREEDBG")) { static int fr; if (!shadow && ++fr % 120 == 60) { int c0 = 0, c1 = 0, c2 = 0, c3 = 0; for (int t = 0; t < NTT; t++) { c0 += tcount[t][0]; c1 += tcount[t][1]; c2 += tcount[t][2]; c3 += tcount[t][3]; } fprintf(stderr, "shire: trees %d near, %d mid, %d far, %d distant\n", c0, c1, c2, c3); } }
     /* counting sort into (type, lod) runs */
-    static tiv S[24000]; int fill[NTT][3];
-    for (int t = 0; t < NTT; t++) for (int l = 0; l < 3; l++) { tstart[t][l] = total; fill[t][l] = total; total += tcount[t][l]; }
+    static tiv S[24000]; int fill[NTT][NTREELOD];
+    for (int t = 0; t < NTT; t++) for (int l = 0; l < NTREELOD; l++) { tstart[t][l] = total; fill[t][l] = total; total += tcount[t][l]; }
     /* nearest first within every run, so the depth test rejects the hidden canopies behind */
     for (int i = 0; i < n; i++) tc[i] = i;
     qsort(tc, n, sizeof(int), tdcmp);
@@ -171,7 +171,7 @@ static void gather_trees(vec3 cam, int shadow, const plane *fr, float maxd) {
     if (total) glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(tiv) * total, S);
 }
 static void draw_trees_part(int cards) {
-    for (int t = 0; t < NTT; t++) for (int l = 0; l < 3; l++) {
+    for (int t = 0; t < NTT; t++) for (int l = 0; l < NTREELOD; l++) {
         if (!tcount[t][l]) continue;
         int cut = R.ntcut[t][l], n = cards ? R.ntree[t][l] - cut : cut;
         if (n <= 0) continue;
@@ -186,8 +186,10 @@ static void draw_trees_part(int cards) {
 static void draw_trees(int prog_solid, int prog_card) {
     glUseProgram(R.P[prog_solid]); glEnable(GL_CULL_FACE);
     if (!(g_skip & 4096)) draw_trees_part(0);
-    glUseProgram(R.P[prog_card]); glDisable(GL_CULL_FACE);
-    if (!(g_skip & 2048)) draw_trees_part(1);
+    if (prog_card >= 0) {
+        glUseProgram(R.P[prog_card]); glDisable(GL_CULL_FACE);
+        if (!(g_skip & 2048)) draw_trees_part(1);
+    }
 }
 
 static mat4 m4_ortho(float l, float r, float b, float t, float n, float f);
@@ -445,15 +447,17 @@ static void render_frame(float aspect) {
         glUseProgram(R.P[P_SHADOW]); glUniformMatrix4fv(R.U[P_SHADOW].sm, 1, 0, R.smat.m);
         for (int i = 0; i < ndraw; i++) {
             chunk *c = DRAW[i]; vec3 o = rel(c->cx * CHUNK, 0, c->cz * CHUNK);
+            float dx = o.x + 32 - sc.x, dz = o.z + 32 - sc.z;
+            if (dx * dx + dz * dz > 125.0f * 125.0f) continue;
             float lo[3] = { c->lo[0] + o.x, c->lo[1], c->lo[2] + o.z }, hi[3] = { c->hi[0] + o.x, c->hi[1], c->hi[2] + o.z };
             if (!box_visible(sfr, lo, hi) || !c->n[0]) continue;
             set_model(P_SHADOW, m4_translate(o));
             glBindVertexArray(c->vao[1]); glDrawArrays(GL_TRIANGLES, 0, c->n[0]); R.draws++;
         }
-        for (int k = 0; k < nvd; k++) { vec3 p = v3(VD[k].M.m[12], VD[k].M.m[13], VD[k].M.m[14]); if (v3_len(v3_sub(p, sc)) < 110) draw_vehicle(&VD[k], P_SHADOW, 2); }
-        gather_trees(sc, 1, sfr, 140);
+        for (int k = 0; k < nvd; k++) { vec3 p = v3(VD[k].M.m[12], VD[k].M.m[13], VD[k].M.m[14]); if (v3_len(v3_sub(p, sc)) < 105) draw_vehicle(&VD[k], P_SHADOW, 2); }
+        gather_trees(sc, 1, sfr, 105);
         glUseProgram(R.P[P_SHADOWT]); glUniformMatrix4fv(R.U[P_SHADOWT].sm, 1, 0, R.smat.m);
-        draw_trees(P_SHADOWT, P_SHADOWT);
+        draw_trees(P_SHADOWT, -1);
         glDisable(GL_POLYGON_OFFSET_FILL); glEnable(GL_CULL_FACE);
     }
     glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, R.shadowTex);
@@ -491,7 +495,7 @@ static void render_frame(float aspect) {
     mgs_gl_mark(3);
     /* leaf cards on hedges */
     glUseProgram(R.P[P_CARD]);
-    if (!(g_skip & 128)) for (int i = 0; i < nv; i++) { chunk *c = vis[i]; if (c->n[3]) { set_model(P_CARD, m4_translate(rel(c->cx * CHUNK, 0, c->cz * CHUNK))); glBindVertexArray(c->vao[1]); glDrawArrays(GL_TRIANGLES, c->n[0] + c->n[1] + c->n[2], c->n[3]); R.draws++; R.tris += c->n[3] / 3; } }
+    if (!(g_skip & 128)) for (int i = 0; i < nv; i++) { chunk *c = vis[i]; if (c->n[3] && vd[i] < 130.0f * 130.0f) { set_model(P_CARD, m4_translate(rel(c->cx * CHUNK, 0, c->cz * CHUNK))); glBindVertexArray(c->vao[1]); glDrawArrays(GL_TRIANGLES, c->n[0] + c->n[1] + c->n[2], c->n[3]); R.draws++; R.tris += c->n[3] / 3; } }
     glEnable(GL_CULL_FACE);
     /* roads */
     glUseProgram(R.P[P_ROAD]);

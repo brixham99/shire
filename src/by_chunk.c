@@ -193,7 +193,7 @@ static void hedge_bank(const vec3 *P, int n, uint32_t seed) {
 static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t seed, int lod, int cards) {
     (void)c; (void)cards;
     if (n < 2) return;
-    int NS = lod ? 5 : 11;
+    int NS = lod ? 4 : 11;
     float len = 0;
     vec3 prevR[11], prevN[11]; float prevV[11]; float prevU = 0;
     for (int i = 0; i < n; i++) {
@@ -424,8 +424,10 @@ static void cottage(const house *h, int lod) {
     for (int k = 0; k < nch; k++) {
         float cx = k ? -W + 0.4f : W - 0.4f;
         box(v3(cx - 0.4f, E + rh - 0.8f, -0.35f), v3(cx + 0.4f, E + rh + 1.0f, 0.35f));
-        BR.layer = L_ROOF; BR.col = v3(0.8f, 0.5f, 0.4f);
-        tube(v3(cx - 0.15f, E + rh + 1.0f, 0), v3(cx - 0.15f, E + rh + 1.35f, 0), 0.1f, 0.09f, 6, 1);
+        if (!lod) {
+            BR.layer = L_ROOF; BR.col = v3(0.8f, 0.5f, 0.4f);
+            tube(v3(cx - 0.15f, E + rh + 1.0f, 0), v3(cx - 0.15f, E + rh + 1.35f, 0), 0.1f, 0.09f, 6, 1);
+        }
         BR.layer = wall == 0 ? L_BRICK : L_STONE; BR.col = wall == 0 ? v3(1, 1, 1) : v3(1, 0.95f, 0.85f);
     }
     /* windows and door on the front (+z) and back */
@@ -448,14 +450,16 @@ static void cottage(const house *h, int lod) {
                 if (fb > 0) quad_uv(v3(x - ww, y - hh, gz), v3(x + ww, y - hh, gz), v3(x + ww, y + hh, gz), v3(x - ww, y + hh, gz), 0, 0, 1, 1);
                 else quad_uv(v3(x + ww, y - hh, gz), v3(x - ww, y - hh, gz), v3(x - ww, y + hh, gz), v3(x + ww, y + hh, gz), 0, 0, 1, 1);
                 BR.emis = 0; BR.mat = M_OPAQUE;
-                /* glazing bars + 3D protruding stone sill & lintel */
-                BR.layer = L_PLANK; BR.col = v3(0.92f, 0.92f, 0.89f); float bz = z + fb * 0.035f;
-                if (fb > 0) { quad_uv(v3(x - 0.03f, y - hh, bz), v3(x + 0.03f, y - hh, bz), v3(x + 0.03f, y + hh, bz), v3(x - 0.03f, y + hh, bz), 0, 0, 1, 1);
-                              quad_uv(v3(x - ww, y - 0.03f, bz), v3(x + ww, y - 0.03f, bz), v3(x + ww, y + 0.03f, bz), v3(x - ww, y + 0.03f, bz), 0, 0, 1, 1); }
-                BR.layer = L_STONE; BR.col = v3(0.76f, 0.74f, 0.69f);
-                float sz0 = fb > 0 ? D - 0.02f : -D - 0.11f, sz1 = fb > 0 ? D + 0.11f : -D + 0.02f;
-                box(v3(x - ww - 0.12f, y - hh - 0.14f, sz0), v3(x + ww + 0.12f, y - hh - 0.04f, sz1));   /* stone sill */
-                box(v3(x - ww - 0.12f, y + hh + 0.04f, sz0), v3(x + ww + 0.12f, y + hh + 0.15f, sz1));   /* stone lintel */
+                if (!lod) {
+                    /* glazing bars + 3D protruding stone sill & lintel */
+                    BR.layer = L_PLANK; BR.col = v3(0.92f, 0.92f, 0.89f); float bz = z + fb * 0.035f;
+                    if (fb > 0) { quad_uv(v3(x - 0.03f, y - hh, bz), v3(x + 0.03f, y - hh, bz), v3(x + 0.03f, y + hh, bz), v3(x - 0.03f, y + hh, bz), 0, 0, 1, 1);
+                                  quad_uv(v3(x - ww, y - 0.03f, bz), v3(x + ww, y - 0.03f, bz), v3(x + ww, y + 0.03f, bz), v3(x - ww, y + 0.03f, bz), 0, 0, 1, 1); }
+                    BR.layer = L_STONE; BR.col = v3(0.76f, 0.74f, 0.69f);
+                    float sz0 = fb > 0 ? D - 0.02f : -D - 0.11f, sz1 = fb > 0 ? D + 0.11f : -D + 0.02f;
+                    box(v3(x - ww - 0.12f, y - hh - 0.14f, sz0), v3(x + ww + 0.12f, y - hh - 0.04f, sz1));   /* stone sill */
+                    box(v3(x - ww - 0.12f, y + hh + 0.04f, sz0), v3(x + ww + 0.12f, y + hh + 0.15f, sz1));   /* stone lintel */
+                }
             } else {
                 /* simple stone porch hood over the front door */
                 BR.layer = L_SLATE; BR.col = v3(0.45f, 0.47f, 0.50f);
@@ -945,7 +949,7 @@ static void church(const landmark *L, int lod) {
     gable_roof(nx0 - 0.35f, nx1 + 0.2f, nd + 0.42f, nr, ne - 0.25f, rl, rcol);
     /* stepped nave buttresses */
     BR.layer = L_STONE; BR.col = quoin; BR.uvs = 1.8f;
-    for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 4; k++) {
+    if (!lod) for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 4; k++) {
         float bx = nx0 + 0.6f + k * 3.35f;
         float z0 = s > 0 ? nd - 0.05f : -nd - 0.62f, z1 = s > 0 ? nd + 0.62f : -nd + 0.05f;
         box(v3(bx - 0.28f, -0.8f, z0), v3(bx + 0.28f, 3.8f, z1));
@@ -1074,7 +1078,7 @@ static void church(const landmark *L, int lod) {
 
     /* weathered stone headstones in the churchyard (including visible front-yard rows) */
     BR.layer = L_STONE; BR.uvs = 1.4f;
-    int nhs = lod ? 8 : 18;
+    int nhs = lod ? 0 : 18;
     for (int k = 0; k < nhs; k++) {
         uint32_t hh = ihash(q, k, 915);
         float x, z;
@@ -1096,11 +1100,15 @@ static void church(const landmark *L, int lod) {
     {
         float yx = 9.2f, yz = 8.4f;
         BR.layer = L_BARK; BR.col = v3(0.52f, 0.38f, 0.28f); BR.uvs = 1.6f;
-        tube(v3(yx, -0.3f, yz), v3(yx, 2.5f, yz), 0.44f, 0.30f, 7, 1);
+        tube(v3(yx, -0.3f, yz), v3(yx, 2.5f, yz), 0.44f, 0.30f, lod ? 4 : 7, 1);
         BR.layer = L_HEDGE; BR.mat = M_FOLIAGE; BR.col = v3(0.38f, 0.56f, 0.34f);
-        blob(v3(yx, 3.3f, yz), 2.5f, 1.8f, 2.4f, 5, 8, 0.16f, q % 97);
-        blob(v3(yx - 0.8f, 4.6f, yz + 0.4f), 1.9f, 1.6f, 1.9f, 4, 7, 0.15f, (q + 19) % 97);
-        blob(v3(yx + 0.7f, 5.4f, yz - 0.3f), 1.5f, 1.5f, 1.5f, 4, 7, 0.15f, (q + 41) % 97);
+        if (lod) {
+            blob(v3(yx, 4.1f, yz), 2.6f, 2.5f, 2.5f, 3, 6, 0.18f, q % 97);
+        } else {
+            blob(v3(yx, 3.3f, yz), 2.5f, 1.8f, 2.4f, 5, 8, 0.16f, q % 97);
+            blob(v3(yx - 0.8f, 4.6f, yz + 0.4f), 1.9f, 1.6f, 1.9f, 4, 7, 0.15f, (q + 19) % 97);
+            blob(v3(yx + 0.7f, 5.4f, yz - 0.3f), 1.5f, 1.5f, 1.5f, 4, 7, 0.15f, (q + 41) % 97);
+        }
         BR.mat = M_OPAQUE;
     }
     br_reset();
@@ -1194,16 +1202,18 @@ static void pub(const landmark *L, int lod) {
             BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.05f, 0.06f, 0.07f); BR.emis = 1.0f;
             wall_quad(x - ww, y - hh, x + ww, y + hh, D + 0.055f, 1);
             BR.emis = 0; BR.mat = M_OPAQUE;
-            /* small-pane glazing bars (2x2 mullions/transoms) */
-            BR.layer = L_PLANK; BR.col = v3(0.94f, 0.93f, 0.88f);
-            wall_quad(x - 0.03f, y - hh, x + 0.03f, y + hh, D + 0.072f, 1);
-            wall_quad(x - ww * 0.5f - 0.02f, y - hh, x - ww * 0.5f + 0.02f, y + hh, D + 0.072f, 1);
-            wall_quad(x + ww * 0.5f - 0.02f, y - hh, x + ww * 0.5f + 0.02f, y + hh, D + 0.072f, 1);
-            wall_quad(x - ww, y - 0.03f, x + ww, y + 0.03f, D + 0.072f, 1);
-            /* stone sill and lintel */
-            BR.layer = L_STONE; BR.col = v3(0.78f, 0.75f, 0.68f);
-            box(v3(x - ww - 0.14f, y - hh - 0.15f, D - 0.02f), v3(x + ww + 0.14f, y - hh - 0.04f, D + 0.14f));
-            box(v3(x - ww - 0.14f, y + hh + 0.04f, D - 0.02f), v3(x + ww + 0.14f, y + hh + 0.16f, D + 0.14f));
+            if (!lod) {
+                /* small-pane glazing bars (2x2 mullions/transoms) */
+                BR.layer = L_PLANK; BR.col = v3(0.94f, 0.93f, 0.88f);
+                wall_quad(x - 0.03f, y - hh, x + 0.03f, y + hh, D + 0.072f, 1);
+                wall_quad(x - ww * 0.5f - 0.02f, y - hh, x - ww * 0.5f + 0.02f, y + hh, D + 0.072f, 1);
+                wall_quad(x + ww * 0.5f - 0.02f, y - hh, x + ww * 0.5f + 0.02f, y + hh, D + 0.072f, 1);
+                wall_quad(x - ww, y - 0.03f, x + ww, y + 0.03f, D + 0.072f, 1);
+                /* stone sill and lintel */
+                BR.layer = L_STONE; BR.col = v3(0.78f, 0.75f, 0.68f);
+                box(v3(x - ww - 0.14f, y - hh - 0.15f, D - 0.02f), v3(x + ww + 0.14f, y - hh - 0.04f, D + 0.14f));
+                box(v3(x - ww - 0.14f, y + hh + 0.04f, D - 0.02f), v3(x + ww + 0.14f, y + hh + 0.16f, D + 0.14f));
+            }
         }
     }
 
@@ -1215,14 +1225,16 @@ static void pub(const landmark *L, int lod) {
     }
 
     /* traditional pictorial inn sign, on a timber post or bracketed from the wall */
-    traditional_pub_sign(L, lod, W, D);
+    if (!lod) traditional_pub_sign(L, lod, W, D);
 
     /* front terrace + picnic benches */
     BR.layer = L_GRAVEL; BR.col = v3(0.86f, 0.82f, 0.74f); BR.uvs = 2.5f;
     quad_uv(v3(-W - 0.5f, 0.03f, D + 0.05f), v3(W + 0.5f, 0.03f, D + 0.05f), v3(W + 0.5f, 0.03f, D + 3.8f), v3(-W - 0.5f, 0.03f, D + 3.8f), 0, 0, 6, 1.5f);
-    picnic_bench(-3.8f, D + 2.2f);
-    picnic_bench(0.5f, D + 2.2f);
-    picnic_bench(4.6f, D + 2.2f);
+    if (!lod) {
+        picnic_bench(-3.8f, D + 2.2f);
+        picnic_bench(0.5f, D + 2.2f);
+        picnic_bench(4.6f, D + 2.2f);
+    }
 
     /* gravel car park to the side with low stone border */
     BR.layer = L_GRAVEL; BR.col = v3(0.82f, 0.79f, 0.72f); BR.uvs = 2.5f;
@@ -1382,9 +1394,11 @@ static void build_chunk(chunk *c) {
                 if (mid && d > best) { best = d; ba = ang[q] + d * 0.5f; }
             }
             double px = nd->x + sinf(ba) * (r + 1.5f), pz = nd->z + cosf(ba) * (r + 1.5f);
-            BR.m = &c->wm;
-            finger_post(LP(px, ground_h(&H, px, pz, 0), pz), ang, na);
-            BR.m = &c->rm;
+            if (!lod) {
+                BR.m = &c->wm;
+                finger_post(LP(px, ground_h(&H, px, pz, 0), pz), ang, na);
+                BR.m = &c->rm;
+            }
         }
         if (c->nsign < 4) { c->sign[c->nsign].x = ctr.x; c->sign[c->nsign].y = ctr.y; c->sign[c->nsign].z = ctr.z; snprintf(c->sign[c->nsign].text, 96, "%s", txt); c->nsign++; }
     }
@@ -1395,7 +1409,7 @@ static void build_chunk(chunk *c) {
     for (int q = 0; q < H.nroad; q++) {
         redge *e = H.road[q];
         float t0 = edge_trim0(e) + 2.5f, t1 = e->len - edge_trim1(e) - 2.5f;
-        float step = lod ? 4.0f : 2.0f;
+        float step = lod ? 6.0f : 2.0f;
         int ns = (int)(e->len / step) + 1;
         for (int side = -1; side <= 1; side += 2) {
             int prev_kind = -1; vec3 prev_p = v3(0, 0, 0); int prev_own = 0;
@@ -1491,7 +1505,7 @@ static void build_chunk(chunk *c) {
     /* ---- field boundaries (Voronoi) ---- */
     {
         int a0 = ifloor(x0 / FCELL) - 1, a1 = ifloor(x1 / FCELL) + 1, b0 = ifloor(z0 / FCELL) - 1, b1 = ifloor(z1 / FCELL) + 1;
-        float step = lod ? 4.0f : 2.0f;
+        float step = lod ? 6.0f : 2.0f;
         for (int b = b0; b <= b1; b++) for (int a = a0; a <= a1; a++) {
             fseed S = fseed_at(a, b);
             pv2 P[64], Q[64]; int n = 4; float R = (float)FCELL * 2.5f;

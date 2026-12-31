@@ -25,7 +25,7 @@ static struct {
     GLuint ibo32, ibo16, ibo_far; int ni32, ni16, nifar;
     GLuint vaoHud, vboHud, vaoEmpty, vboInst;
     GLuint vaoVeh[NVT][5], vboVeh[NVT][5]; int nveh[NVT][5];
-    GLuint vaoTree[NTT][3], vboTree[NTT][3]; int ntree[NTT][3], ntcut[NTT][3];
+    GLuint vaoTree[NTT][NTREELOD], vboTree[NTT][NTREELOD]; int ntree[NTT][NTREELOD], ntcut[NTT][NTREELOD];
     GLuint vaoFar, vboFar; double fx0, fz0; int far_ok;
     GLuint texAlb, texDet, texFont, noiseTex;
     GLuint sceneTex, depthTex, fboScene, ldrTex, fboLdr;
@@ -136,7 +136,7 @@ static int load_textures(void) {
 /* ---------------------------------------------------------------- chunk streaming */
 #define MAXC 520
 #define RING0 2      /* full-detail chunks within this many chunks (Chebyshev) of the camera's */
-#define RING1 7      /* distance versions out to here */
+#define RING1 6      /* distance versions out to here */
 static chunk CH[MAXC];
 static pthread_mutex_t cmu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t ccv = PTHREAD_COND_INITIALIZER;
@@ -304,7 +304,7 @@ static void upload_models(void) {
     }
     glGenBuffers(1, &R.vboInst);
     glBindBuffer(GL_ARRAY_BUFFER, R.vboInst); glBufferData(GL_ARRAY_BUFFER, 32 * 24000, 0, GL_STREAM_DRAW);
-    for (int t = 0; t < NTT; t++) for (int l = 0; l < 3; l++) {
+    for (int t = 0; t < NTT; t++) for (int l = 0; l < NTREELOD; l++) {
         mesh *m = &TT[t].m[l]; R.ntree[t][l] = m->n; R.ntcut[t][l] = TT[t].cut[l];
         /* trees are drawn thousands of times: weld identical vertices and draw indexed, so the
          * post-transform cache does the work once per shared corner */
