@@ -16,6 +16,14 @@ void main() {
     float sp = pow(max(dot(N, H), 0.0), 140.0) * 0.12 * sh;
     vec3 baseTint = vec3(0.008, 0.011, 0.016);
     vec3 col = baseTint + refl * fr * mix(0.28, 0.14, ext) + uSunCol.rgb * sp;
+    if (ext > 0.5 && vUV.y > 1.5) {
+        float roof = clamp(vUV.y - 2.0, 0.0, 1.0);
+        float u = vUV.x;
+        col = baseTint + refl * fr * mix(0.19, 0.34, roof) + uSunCol.rgb * sp;
+        float division = 1.0 - smoothstep(0.0025, 0.0055, abs(u - 0.455));
+        float rearDivision = 1.0 - smoothstep(0.0025, 0.0055, abs(u - 0.192));
+        col *= 1.0 - 0.82 * max(division, rearDivision) * smoothstep(0.35, 0.65, roof);
+    }
     float aOut = 0.992;   /* near-opaque glossy black privacy glass */
     float aIn  = clamp(0.30 + fr * 0.42, 0.0, 0.82) * uMode.y;
     float a = mix(aIn, aOut, ext);

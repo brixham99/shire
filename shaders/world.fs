@@ -76,11 +76,27 @@ void main() {
         alb *= mix(vec3(0.66, 0.72, 0.62), vec3(1.16, 1.14, 0.92), pocket);
         trans = 0.22;
     }
+    if (layer == 14) {   /* softly weathered lime render */
+        float plaster = texture(tNoise, uv * 0.18).r;
+        vec3 soft = mix(a.rgb, vec3(0.88, 0.865, 0.81), 0.78) * (0.91 + 0.12 * plaster);
+        alb = soft * vC.rgb * 1.3;
+        strength = 0.12; ao = 1.0;
+    } else if (layer == 9) { /* softened rubble limestone: smaller, less exaggerated joints */
+        vec4 st = texture(tAlb, vec3(uv * 2.0, 9.0));
+        vec3 stone = mix(st.rgb, vec3(0.55, 0.535, 0.49), 0.48);
+        alb = stone * vC.rgb * 1.3;
+        strength = 0.22; ao = 0.94;
+    } else if (layer == 3) {
+        alb = mix(alb, vec3(dot(alb, vec3(0.299, 0.587, 0.114))), 0.18);
+        strength = 0.35;
+    } else if (layer == 4) {
+        strength = 0.35;
+    }
     if (layer == 19) { alb = a.rgb * vC.rgb; rough = 0.24; spec = 0.6; ao = 1.0; strength = 0.0; porous = 0.0; }
     if (mat == 6) {   /* lamps: which group and how bright */
         int g = int(emis * 255.0 + 0.5);
         float on = g == 1 ? uLampA.x : g == 2 ? uLampA.y : g == 3 ? uLampA.z : g == 4 ? uLampA.w : g == 5 ? uLampB.x : g == 6 ? uLampB.y : g == 7 ? uLampB.z : 0.0;
-        alb = vC.rgb * 0.25; rough = 0.1; spec = 1.0; ao = 1.0; strength = 0.0;
+        alb = vC.rgb * 0.25; rough = 0.25; spec = (g == 2 || g == 3) ? 0.12 : 1.0; ao = 1.0; strength = 0.0;
         add = vC.rgb * on * (g == 7 ? 0.55 : g == 1 ? 3.8 : g == 5 ? 2.6 : 3.2);
         porous = 0.0;
     }

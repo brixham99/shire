@@ -514,7 +514,7 @@ static void build_wheel(vmodel *vm, float r, float w, int style) {
     /* tyre + 3D alloy rim built around +y axis, then rotated +90 deg around z (det = +1, preserves outward CCW winding!) */
     mesh tmp = { 0 }; BR.m = &tmp;
     BR.layer = 0; BR.mat = M_TYRE; BR.col = v3(0.045f, 0.045f, 0.048f);
-    float rim = r * 0.67f;
+    float rim = r * (style == 0 ? 0.78f : 0.67f);
     float prof[] = {
         rim * 0.96f, -w * 0.44f,
         rim * 1.03f, -w * 0.50f,
@@ -534,7 +534,7 @@ static void build_wheel(vmodel *vm, float r, float w, int style) {
     /* metallic brake disc + subtle red caliper on Model X */
     if (style == 0) {
         BR.mat = M_OPAQUE; BR.col = v3(0.11f, 0.115f, 0.12f);
-        disc(v3(0, w * 0.26f, 0), v3(0, 1, 0), rim * 0.74f, 20);
+        disc(v3(0, w * 0.26f, 0), v3(0, 1, 0), rim * 0.60f, 20);
         BR.mat = M_PAINT; BR.col = v3(0.75f, 0.06f, 0.06f);
         box(v3(rim * 0.42f, w * 0.25f, -rim * 0.22f), v3(rim * 0.74f, w * 0.35f, rim * 0.22f));
     }
@@ -544,7 +544,7 @@ static void build_wheel(vmodel *vm, float r, float w, int style) {
     BR.col = style == 0 ? v3(0.10f, 0.105f, 0.115f) : style == 1 ? v3(0.50f, 0.52f, 0.55f) : v3(0.75f, 0.62f, 0.14f);
     lathe(lip, 4, 24, 1);
     if (style == 0) {   /* Tesla Model X 22" 10-spoke gunmetal turbine wheel */
-        BR.mat = M_OPAQUE; BR.col = v3(0.055f, 0.058f, 0.064f);
+        BR.mat = M_OPAQUE; BR.col = v3(0.045f, 0.047f, 0.052f);
         for (int k = 0; k < 10; k++) {
             float a = TAU * k / 10.0f, b = a + 0.18f, tw = 0.22f;
             float r0 = rim * 0.22f, r1 = rim * 0.96f;
@@ -602,6 +602,36 @@ static vec3 mx_cabin(float sx,float sy,float depth) {
              -.28f+cosf(pitch)*depth+sinf(pitch)*up);
 }
 
+/* Outer flank of the Model X, used for surface-mounted door trim. */
+static float mx_side_x(const float *wid,const float *belt,float u,float y) {
+    float w=pw_lerp(wid,8,u),ys=pw_lerp(belt,10,u);
+    float lo=fminf(.51f,ys-.10f),mid=lerpf(lo,ys,.52f);
+    float pts[]={.27f,w*.84f,.34f,w*.95f,lo,w*.995f,mid,w*1.015f,ys-.06f,w*.995f,ys,w*.955f};
+    return pw_lerp(pts,6,y);
+}
+
+/* Find the outermost body surface along a coordinate ray. */
+static float mx_surface(const mesh *m,int axis,float sign,float a,float b,float fallback) {
+    int i1=axis==0?1:0,i2=axis==0?2:1;
+    float best=fallback;int found=0;
+    for(int i=0;i+2<m->n;i+=3) {
+        const V *v=&m->v[i];
+        if(v[0].m[1]!=M_PAINT)continue;
+        if(sign*v[0].p[axis]<0 && sign*v[1].p[axis]<0 && sign*v[2].p[axis]<0)continue;
+        float x0=v[0].p[i1],y0=v[0].p[i2],x1=v[1].p[i1],y1=v[1].p[i2],x2=v[2].p[i1],y2=v[2].p[i2];
+        if(a<fminf(x0,fminf(x1,x2))-.00001f || a>fmaxf(x0,fmaxf(x1,x2))+.00001f)continue;
+        if(b<fminf(y0,fminf(y1,y2))-.00001f || b>fmaxf(y0,fmaxf(y1,y2))+.00001f)continue;
+        float den=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2);
+        if(fabsf(den)<1e-10f)continue;
+        float l0=((y1-y2)*(a-x2)+(x2-x1)*(b-y2))/den;
+        float l1=((y2-y0)*(a-x2)+(x0-x2)*(b-y2))/den;
+        float l2=1-l0-l1;
+        if(l0<-.0001f||l1<-.0001f||l2<-.0001f)continue;
+        float h=l0*v[0].p[axis]+l1*v[1].p[axis]+l2*v[2].p[axis];
+        if(!found || sign*h>sign*best){best=h;found=1;}
+    }
+    return best;
+}
 static void build_modelx(void) {
     vmodel *vm = &VM[VT_MODELX];
     vm->len = 5.04f; vm->wid = 2.00f; vm->hgt = 1.70f; vm->wheelbase = 2.965f; vm->track = 1.76f; vm->wheel_r = 0.405f;
@@ -688,8 +718,8 @@ static void build_modelx(void) {
         }
         /* signature Model X flush chrome door handles side-by-side at B-pillar */
         float hx = s * 1.008f;
-        box(v3(hx - 0.012f, 1.04f, -0.52f), v3(hx + 0.012f, 1.075f, -0.35f));
-        box(v3(hx - 0.012f, 1.04f, -0.29f), v3(hx + 0.012f, 1.075f, -0.12f));
+        box(v3(hx - 0.012f, 1.015f, -0.50f), v3(hx + 0.012f, 1.034f, -0.34f));
+        box(v3(hx - 0.012f, 1.015f, -0.16f), v3(hx + 0.012f, 1.034f, 0.00f));
     }
 
     /* Fascia details follow the curvature of the body. */
@@ -725,7 +755,7 @@ static void build_modelx(void) {
 
     plate_quad(v3(0,.575f,mx_fascia_z(1,0,.575f)+.020f),.26f,.056f,v3(0,0,1),0);
     plate_quad(v3(0,.82f,mx_fascia_z(0,0,.82f)-.020f),.26f,.056f,v3(0,0,-1),1);
-    lamp_quad(v3(0,1.445f,-fz+.70f),.17f,.012f,v3_norm(v3(0,.55f,-.83f)),LAMP_BRAKE,v3(1,.03f,.02f));
+    lamp_quad(v3(0,1.156f,-2.558f),.19f,.010f,v3(0,0,-1),LAMP_BRAKE,v3(1,.03f,.02f));
 
     /* aerodynamic wing mirrors on slim black stalks */
     BR.m = &vm->body;
@@ -925,6 +955,30 @@ static void build_modelx(void) {
             tri_n(d, e, f, nb, nb, nb, 0,0,0,1,1,1);
             tri_n(d, f, c, nb, nb, nb, 0,0,1,1,1,0);
         }
+    }
+
+    /* Fine door shut lines following the curved flanks. */
+    BR.m=&vm->body;br_reset();BR.layer=0;BR.mat=M_OPAQUE;
+    BR.col=v3_scale(vm->paint,.30f);
+    for(int side=-1;side<=1;side+=2) for(int seam=0;seam<3;seam++) {
+        vec3 prev0={0},prev1={0};
+        const int N=20;
+        for(int i=0;i<=N;i++) {
+            float t=(float)i/N;
+            float u=seam==0?.313f:seam==1?.455f:.698f;
+            float z=(u-.5f)*vm->len;
+            float y=lerpf(.34f,pw_lerp(belt,10,u)-.018f,t);
+            float x=mx_surface(&vm->body,0,(float)side,y,z,side*mx_side_x(wid,belt,u,y))+side*.006f;
+            vec3 a=v3(x,y,z-.004f),b=v3(x,y,z+.004f);
+            if(i)mx_double_quad(prev0,prev1,b,a);
+            prev0=a;prev1=b;
+        }
+    }
+    /* Model X glazing coordinates: longitudinal position, side or roof surface. */
+    for(int i=0;i<vm->glass.n;i++) {
+        V *v=&vm->glass.v[i];
+        v->uv[0]=v->p[2]/vm->len+.5f;
+        v->uv[1]=2.0f+(fabsf(v->n[0])<.72f?1.0f:0.0f);
     }
     br_reset();
 
