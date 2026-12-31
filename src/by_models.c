@@ -141,8 +141,8 @@ static void build_tree(int type) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 26 : 34, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .56f, P.leaf, seed * 31 + k);
-            else canopy_cards(cc[k], r * 1.06f, ry * 1.06f, r * 1.06f, 8, P.tile, r * .76f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 22 : 28, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .58f, P.leaf, seed * 31 + k);
+            else canopy_cards(cc[k], r * 1.06f, ry * 1.06f, r * 1.06f, 6, P.tile, r * .78f, P.leaf, seed * 31 + k);
         }
     }
     TT[type].h = P.cy + P.ry * 1.1f;

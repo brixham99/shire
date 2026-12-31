@@ -133,7 +133,7 @@ static void draw_vehicle(const vdraw *d, int prog, int part) {
 
 static float tdist[24000];
 static int tdcmp(const void *a, const void *b) { float x = tdist[*(const int *)a], y = tdist[*(const int *)b]; return (x > y) - (x < y); }
-static int g_tlod = -1; static float g_tmax = 300;
+static int g_tlod = -1; static float g_tmax = 280;
 static void gather_trees(vec3 cam, int shadow, const plane *fr, float maxd) {
     int total = 0;
     memset(tcount, 0, sizeof tcount);
@@ -150,7 +150,7 @@ static void gather_trees(vec3 cam, int shadow, const plane *fr, float maxd) {
             if (d > maxd) continue;
             float rr = 7.5f * t->s;
             if (!sphere_in_frustum(fr, v3(x, y + 6 * t->s, z), rr)) continue;
-            int lod = shadow ? 3 : d < 26 ? 0 : d < 62 ? 1 : d < 125 ? 2 : 3;
+            int lod = shadow ? 3 : d < 26 ? 0 : d < 60 ? 1 : d < 120 ? 2 : 3;
             if (g_tlod >= 0 && !shadow) lod = g_tlod;
             TI[n] = (tiv){ x, y, z, t->s, t->yaw, t->hue / 255.0f, 0, 0 }; tdist[n] = d;
             tt[n] = t->type; tlod[n] = (uint8_t)lod; n++;
@@ -455,7 +455,7 @@ static void render_frame(float aspect) {
             glBindVertexArray(c->vao[1]); glDrawArrays(GL_TRIANGLES, 0, c->n[0]); R.draws++;
         }
         for (int k = 0; k < nvd; k++) { vec3 p = v3(VD[k].M.m[12], VD[k].M.m[13], VD[k].M.m[14]); if (v3_len(v3_sub(p, sc)) < 105) draw_vehicle(&VD[k], P_SHADOW, 2); }
-        gather_trees(sc, 1, sfr, 105);
+        gather_trees(sc, 1, sfr, 95);
         glUseProgram(R.P[P_SHADOWT]); glUniformMatrix4fv(R.U[P_SHADOWT].sm, 1, 0, R.smat.m);
         draw_trees(P_SHADOWT, -1);
         glDisable(GL_POLYGON_OFFSET_FILL); glEnable(GL_CULL_FACE);

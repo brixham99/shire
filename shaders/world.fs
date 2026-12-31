@@ -29,16 +29,18 @@ void main() {
     {   /* trees: a lean foliage path (they are drawn in their thousands, with plenty of overdraw) */
         vec3 alb = a.rgb * vC.rgb * 1.3;
         if (mat == 1) { alb = a.rgb * vC.rgb * 2.7 + vC.rgb * 0.10; }
+#ifndef CARDS
         if (mat == 1 || mat == 8) {   /* dappled light through the canopy */
             float dpl = texture(tNoise, (vP.xz + uOrg.xy) / 2.3 + vP.y * 0.21).r;
             alb *= mix(0.62, 1.28, smoothstep(0.28, 0.74, dpl));
         }
+#endif
         alb *= mix(1.0, 0.7, uWx.z * step(0.5, N.y));
         float leaf = (mat == 1 || mat == 8) ? 1.0 : 0.0;
         alb *= mix(1.0, mix(0.72, 1.08, smoothstep(-0.85, 0.75, N.y)), leaf);
         float ndl = max(dot(N, uSun.xyz), 0.0), back = max(-dot(N, uSun.xyz), 0.0) * 0.6 * leaf;
 #ifdef CARDS
-        float sh = dist < 34.0 ? shadowAt(vP, N) : 1.0;
+        float sh = dist < 24.0 ? shadowAt(vP, N) : 1.0;
         float ao = 0.85;
 #else
         float sh = dist < 52.0 ? shadowAt(vP, N) : 1.0;
