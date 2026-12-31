@@ -11,6 +11,13 @@ void main() {
     vec3 V = normalize(uCam.xyz - vP);
     float dist = length(uCam.xyz - vP);
     vec2 uv = vUV;
+#ifdef TREE
+    if (mat == 1) {   /* solid crowns: fragment-space leaf tiles, so close canopies are not stretched or smeared across atlas seams */
+        vec3 an = abs(N);
+        vec2 wp = an.y >= an.x && an.y >= an.z ? vP.xz : (an.x >= an.z ? vP.zy : vP.xy);
+        uv = vec2(0.02, 0.52) + fract(wp / 2.2) * 0.46;
+    }
+#endif
     vec4 a = texture(tAlb, vec3(uv, float(layer)));
     vec4 d = texture(tDet, vec3(uv, float(layer)));
 #ifdef TREE

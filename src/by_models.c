@@ -108,6 +108,20 @@ static void build_tree(int type) {
             blob(c, r * core, ry * core, r * core, la, lo, 0.18f, seed + k);
             cc[k] = c;
         }
+        /* Map the solid crown with world-space leaf tiles. Spherical UVs stretch the atlas into smears on close crowns. */
+        for (int i = 0; i < m->n; i++) {
+            V *v = &m->v[i];
+            if (v->m[1] != M_FOLIAGE) continue;
+            float ax = fabsf(v->n[0]), ay = fabsf(v->n[1]), az = fabsf(v->n[2]);
+            float uu, vv;
+            if (ay >= ax && ay >= az) { uu = v->p[0]; vv = v->p[2]; }
+            else if (ax >= az) { uu = v->p[2]; vv = v->p[1]; }
+            else { uu = v->p[0]; vv = v->p[1]; }
+            float fu = uu / 2.2f; fu -= floorf(fu);
+            float fv = vv / 2.2f; fv -= floorf(fv);
+            v->uv[0] = (P.tile & 1) * 0.5f + 0.015f + fu * 0.47f;
+            v->uv[1] = (P.tile >> 1) * 0.5f + 0.015f + fv * 0.47f;
+        }
         /* smooth foliage normals toward outward crown shell so canopies read as soft leafy domes, not faceted polygons */
         for (int i = 0; i < m->n; i++) {
             V *v = &m->v[i]; if (v->m[1] != M_FOLIAGE) continue;
@@ -127,7 +141,7 @@ static void build_tree(int type) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 40 : 58, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .50f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.12f, ry * 1.12f, r * 1.12f, type == T_THORN ? 56 : 84, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .36f, P.leaf, seed * 31 + k);
             else canopy_cards(cc[k], r * 1.06f, ry * 1.06f, r * 1.06f, 18, P.tile, r * .62f, P.leaf, seed * 31 + k);
         }
     }
@@ -705,9 +719,9 @@ static void build_modelx(void) {
     PANEL(1,-.40f,.40f,.335f,.335f,.015f,.015f,.009f,M_OPAQUE,0,v3(.03f,.03f,.03f),1);
     for(int side=-1;side<=1;side+=2) {
         /* slim swept headlamps: narrow by the nose, rising and widening toward the outer corners */
-        PANEL(1,side*.20f,side*.76f,.690f,.775f,.016f,.028f,.010f,M_OPAQUE,0,v3(.10f,.10f,.11f),1);
-        PANEL(1,side*.225f,side*.745f,.692f,.777f,.008f,.016f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
-        PANEL(1,side*.24f,side*.73f,.678f,.760f,.004f,.006f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
+        PANEL(1,side*.18f,side*.80f,.700f,.768f,.016f,.028f,.010f,M_OPAQUE,0,v3(.10f,.10f,.11f),1);
+        PANEL(1,side*.20f,side*.785f,.704f,.764f,.008f,.016f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
+        PANEL(1,side*.22f,side*.77f,.688f,.748f,.004f,.006f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
         PANEL(1,side*.44f,side*.68f,.465f,.495f,.022f,.025f,.009f,M_OPAQUE,0,v3(.025f,.025f,.028f),1);
 
         /* Original Model X: separate swept tail lamps at the rear quarters. */
