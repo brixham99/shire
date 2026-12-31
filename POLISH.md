@@ -168,3 +168,10 @@ Findings:
 - First iteration 14 Pi test was not shipped: 3451 frames in 125.0 s (27.6 fps), 0 GL errors, with dips to about 20 fps. Reduced hedge-bank, cottage-garden and tree-card geometry for retesting.
 - Iteration 14 retest verified on Pi real display: 3743 frames in 125.0 s (29.9 fps), 0 GL errors, 3739 flips over 7488 vblanks (0 busy retries, 0 dropped). Ready in 0.82 s. Exited 0 to tty1; cage untouched.
 - Audio remains stalled after 4 blocks. Pi logs show HDMI audio errors (snd_pcm_prepare error: Invalid argument); no launcher or system audio services were restarted.
+
+### Iteration 15 checkpoint
+- Humpback bridge: wedge-shaped dressed stones form the arch ring, with a projecting stone course beneath the parapet and varied coping colours.
+- Lake and brook: calmer, low-frequency ripples remove the strong horizontal striping and blend better into dawn mist.
+- Distant trees: broader arrangement of rounded crown masses.
+- Headlights: broader pool with reduced intensity on nearby verges and hedges.
+- Not yet verified on the Pi.

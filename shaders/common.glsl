@@ -68,17 +68,27 @@ float shadowAt(vec3 P, vec3 N) {
 vec3 headlights(vec3 P, vec3 N) {
     if (uHL.w <= 0.0) return vec3(0.0);
     vec3 L = P - uHL.xyz; float d = length(L); L /= max(d, 1e-3);
-    float c = dot(L, uHD.xyz);
-    /* feathered wide dipped-beam pool + focused central hot-spot, no flat white blowout */
-    float wide = smoothstep(0.68, 0.95, c);
-    float hot  = smoothstep(0.93, 0.996, c);
-    float cone = wide * (0.48 + 0.52 * hot);
-    float cut = smoothstep(0.06 + uHD.w * 0.1, -0.025, L.y - uHD.y);
-    float nearRamp = smoothstep(0.6, 4.2, d);
-    float fall = nearRamp / (1.0 + d * d * 0.0085);
-    float ndl = max(dot(N, -L), 0.0) * 0.80 + 0.20;
-    vec3 tint = mix(vec3(0.98, 0.90, 0.74), vec3(1.0, 0.96, 0.88), hot);
-    return tint * cone * cut * fall * ndl * 5.2 * uHL.w;
+    vec3 fwd = normalize(vec3(uHD.x, 0.0, uHD.z));
+    vec3 right = vec3(fwd.z, 0.0, -fwd.x);
+    vec3 delta = P - uHL.xyz;
+    float forward = dot(delta, fwd);
+    float side = dot(delta, right);
+    float height = delta.y - forward * uHD.y;
+    // A broad, feathered dipped beam. The virtual source behind the bumper
+    // avoids an abrupt cut across the road immediately ahead of the car.
+    float spread = 2.8 + max(forward, 0.0) * 0.42;
+    float x = side / spread * 1.25;
+    float cone = exp(-x * x * 0.95);
+    float twin = 0.88 + 0.12 * cos(clamp(side / spread, -3.0, 3.0) * 1.6);
+    float cut = 1.0 - 0.55 * smoothstep(0.2, 3.5, height);
+    float nearRamp = smoothstep(-3.0, 9.0, forward);
+    float fall = nearRamp / (1.0 + d * d * 0.0027);
+    float ndl = max(dot(N, -L), 0.0) * 0.65 + 0.35;
+    float vertical = mix(0.48, 1.0, smoothstep(0.35, 0.85, N.y));
+    float energy = cone * twin * cut * fall * ndl * vertical * 1.65 * uHL.w;
+    energy = energy / (1.0 + 0.20 * energy);
+    vec3 tint = vec3(1.0, 0.95, 0.85);
+    return tint * energy;
 }
 /* lighting: key light (sun or moon) with shadows, sky ambient, ground bounce, headlights */
 vec3 shade(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, float spec, float ao, float trans, float shadow) {

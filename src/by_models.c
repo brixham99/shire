@@ -80,12 +80,15 @@ static void build_tree(int type) {
             tube(mid, tip, P.trunk_r * 0.34f, P.trunk_r * 0.14f, lod ? 4 : 5, 0.3f);
         }
         BR.layer = L_TREELEAF; BR.mat = M_FOLIAGE;
-        if (lod == 2) {   /* far: one lumpy crown ellipsoid plus a couple of shoulders */
-            float sh = 0.85f;
-            BR.col = v3_scale(P.leaf, sh);
-            blob(v3(0, P.cy, 0), P.rx * 0.95f, P.ry * 0.95f, P.rx * 0.95f, 5, 7, 0.22f, seed);
-            for (int k = 1; k <= 2; k++) { BR.col = v3_scale(P.leaf, 0.8f + 0.1f * k);
-                blob(cc[k * 3], cr[k * 3] * 1.1f, cr[k * 3], cr[k * 3] * 1.1f, 4, 6, 0.2f, seed + k); }
+        if (lod == 2) {   /* far: overlapping rounded crown masses */
+            BR.col = v3_scale(P.leaf, .82f);
+            blob(v3(0, P.cy, 0), P.rx * .76f, P.ry * .82f, P.rx * .76f, 5, 8, .12f, seed);
+            for (int k = 0; k < 4; k++) {
+                int ci = (1 + k * 3) % P.clumps;
+                BR.col = v3_scale(P.leaf, .73f + .07f * k);
+                float r = cr[ci] * 1.30f;
+                blob(cc[ci], r, r * (P.droop > 0 ? 1.1f : .85f), r, 4, 7, .12f, seed + ci);
+            }
         } else for (int k = 0; k < P.clumps; k++) {
             if (lod == 1 && k > 0 && (k % 3) == 2) continue;
             uint32_t h = ihash(k, seed, 402);

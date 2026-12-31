@@ -518,8 +518,13 @@ static void cottage(const house *h, int lod) {
 }
 
 /* stone humpback bridge carrying road e over a brook at arc length s */
+static void double_quad_chunk(vec3 a,vec3 b,vec3 c,vec3 d,vec3 n) {
+    vec3 m=v3_scale(n,-1);
+    tri_n(a,b,c,n,n,n,0,0,1,0,1,.2f);tri_n(a,c,d,n,n,n,0,0,1,.2f,0,.2f);
+    tri_n(a,c,b,m,m,m,0,0,1,.2f,1,0);tri_n(a,d,c,m,m,m,0,0,0,.2f,1,.2f);
+}
 static void humpback(const redge *e, const bridge *b) {
-    BR.layer = L_DRYSTONE; BR.mat = M_OPAQUE; BR.uvs = 1.6f; BR.col = v3(0.82f, 0.78f, 0.71f);
+    BR.layer = L_DRYSTONE; BR.mat = M_OPAQUE; BR.uvs = 1.6f; BR.col = v3(.86f,.80f,.68f);
     float half = 9.2f, wall = e->hw + 0.36f;
     enum { N = 28 };
     float bed = b->sh - 0.55f;
@@ -552,7 +557,8 @@ static void humpback(const redge *e, const bridge *b) {
             float vtop0 = -a.y / 1.6f, vtop1 = -bq.y / 1.6f, vbot0 = -d.y / 1.6f, vbot1 = -c.y / 1.6f;
             vec3 nout = v3_norm(v3_cross(v3_sub(bq, a), v3_sub(d, a)));
             if (!side) nout = v3_scale(nout, -1);
-            BR.col = v3(0.82f, 0.78f, 0.71f);
+            float weather = .91f + .12f * (float)vnd((e->ox+P[k][0].x)/3.0, (e->oz+P[k][0].z)/3.0, 615);
+            BR.col = v3(.88f*weather,.81f*weather,.68f*weather);
             if (side) {
                 vert(d, nout, u0, vbot0, BR.col); vert(c, nout, u1, vbot1, BR.col); vert(bq, nout, u1, vtop1, BR.col);
                 vert(d, nout, u0, vbot0, BR.col); vert(bq, nout, u1, vtop1, BR.col); vert(a, nout, u0, vtop0, BR.col);
@@ -568,7 +574,8 @@ static void humpback(const redge *e, const bridge *b) {
             vec3 inAd = v3(inA.x, hh[k] - 0.12f, inA.z), inBd = v3(inB.x, hh[k + 1] - 0.12f, inB.z);
             if (side) quad_uv(inBd, inAd, inA, inB, u1, -inB.y / 1.6f, u0, -inAd.y / 1.6f);
             else quad_uv(inAd, inBd, inB, inA, u0, -inA.y / 1.6f, u1, -inAd.y / 1.6f);
-            BR.col = v3(0.74f, 0.71f, 0.65f);
+            float cap = .66f + .14f * (ihash(k, side, 616) & 255) / 255.f;
+            BR.col = v3(cap, cap * .96f, cap * .86f);
             if (side) quad_uv(inA, a, bq, inB, u0, 0, u1, 0.35f); else quad_uv(inB, bq, a, inA, u1, 0, u0, 0.35f);
         }
         /* grounded stone end piers */
@@ -597,18 +604,46 @@ static void humpback(const redge *e, const bridge *b) {
             quad_uv(D0, D1, T1, T0, 0, 0, 2, 1); quad_uv(T0, T1, D1, D0, 0, 0, 2, 1);
         }
     }
-    /* proud stone voussoir arch ring */
-    BR.col = v3(0.72f, 0.69f, 0.62f);
-    for (int side = 0; side < 2; side++) {
-        float sg = side ? 1.f : -1.f;
-        for (int k = 0; k < 13; k++) {
-            float a = PI * (k + 0.5f) / 13;
-            float s = ac - cosf(a) * (ar + 0.16f), y = spring + sinf(a) * (ar + 0.16f);
-            float px, pz, qx, qz; edge_at(e, s, &px, &pz, 0, &qx, &qz);
-            vec3 c = LP(e->ox + px - qz * sg * (wall + 0.04f), y, e->oz + pz + qx * sg * (wall + 0.04f));
-            br_place(c.x, c.y, c.z, atan2f(qx, qz), 1);
-            box(v3(-0.07f, -0.17f, -0.17f), v3(0.07f, 0.17f, 0.17f));
-            br_reset();
+    /* continuous ring of wedge-shaped dressed stones around the arch */
+    BR.layer=L_STONE;
+    for(int side=0;side<2;side++) {
+        float sg=side?1.f:-1.f;
+        for(int k=0;k<15;k++) {
+            float a0=PI*k/15.f+.008f,a1=PI*(k+1)/15.f-.008f;
+            vec3 q[4];
+            for(int j=0;j<4;j++) {
+                float ang=(j==0||j==3)?a0:a1;
+                float rad=(j<2)?ar:(ar+(k==7?.48f:.38f));
+                float ss=ac-cosf(ang)*rad;
+                float yy=spring+sinf(ang)*rad;
+                float px,pz,qx,qz;edge_at(e,ss,&px,&pz,0,&qx,&qz);
+                float fr=fabsf((ss-ac)/half);
+                float flare=1+.22f*fr*fr*fr;
+                float off=wall*flare+.055f;
+                q[j]=LP(e->ox+px-qz*sg*off,yy,e->oz+pz+qx*sg*off);
+            }
+            float tone=.82f+.18f*(ihash(k,side,611)&255)/255.f;
+            BR.col=v3(.91f*tone,.85f*tone,.72f*tone);
+            float x,z,qx,qz;edge_at(e,ac,&x,&z,0,&qx,&qz);
+            vec3 n=v3(-qz*sg,0,qx*sg);
+            double_quad_chunk(q[0],q[1],q[2],q[3],n);
+        }
+
+        /* stone course marking the base of the parapet */
+        vec3 (*P)[2]=side?pr:pl;
+        BR.layer=L_STONE;
+        for(int k=0;k<N;k++) {
+            float x,z,qx,qz;
+            float ss=b->s-half+2*half*(k+.5f)/N;
+            edge_at(e,ss,&x,&z,0,&qx,&qz);
+            vec3 n=v3(-qz*sg,0,qx*sg);
+            vec3 a=v3_add(P[k][0],v3_scale(n,.06f));
+            vec3 c=v3_add(P[k+1][0],v3_scale(n,.06f));
+            a.y-=.88f;c.y-=.88f;
+            vec3 d=v3_add(a,v3(0,-.14f,0)),f=v3_add(c,v3(0,-.14f,0));
+            BR.col=v3(.83f,.77f,.64f);
+            double_quad_chunk(d,f,c,a,n);
+            double_quad_chunk(a,c,v3_sub(c,v3_scale(n,.06f)),v3_sub(a,v3_scale(n,.06f)),v3(0,1,0));
         }
     }
 }

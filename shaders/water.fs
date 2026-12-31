@@ -5,10 +5,14 @@ void main() {
     vec3 V = normalize(uCam.xyz - vP);
     vec2 W = vP.xz + uOrg.xy;
     float t = uCam.w;
-    vec4 n1 = texture(tNoise, W / 7.0 + vec2(t * 0.02, t * 0.013));
-    vec4 n2 = texture(tNoise, W / 2.3 - vec2(t * 0.03, -t * 0.021));
-    float flow = vC.g;   /* streams ripple more */
-    vec2 g = (n1.ba - 0.5) * (0.25 + uWx.w * 0.4) + (n2.ba - 0.5) * (0.12 + flow * 0.3);
+    float flow = vC.g;
+    float wd = length(uCam.xyz - vP);
+    float detail = 1.0 - smoothstep(18.0, 95.0, wd);
+    vec2 wr = vec2(W.x * 0.8 - W.y * 0.6, W.x * 0.6 + W.y * 0.8);
+    vec4 n1 = texture(tNoise, W / 27.0 + vec2(t * 0.008, t * 0.006));
+    vec4 n2 = texture(tNoise, wr / 12.0 + vec2(-t * 0.012, t * 0.009));
+    vec2 g = (n1.rg - 0.5) * (0.055 + uWx.w * 0.04)
+           + (n2.gr - 0.5) * vec2(-1.0, 1.0) * (0.035 + 0.045 * detail + flow * 0.02);
     vec3 N = normalize(vec3(g.x, 1.0, g.y));
     /* rain rings */
     if (uWx.y > 0.05) {
@@ -18,13 +22,17 @@ void main() {
         N = normalize(N + vec3(f.x, 0.0, f.y) * ring * 0.6);
     }
     vec3 R = reflect(-V, N);
-    float fr = mix(0.06, 0.92, pow(1.0 - max(dot(N, V), 0.0), 3.6));
+    float fr = mix(0.06, 0.92, pow(1.0 - max(V.y, 0.0), 3.6));
     vec3 deep = vC.r > 0.5 ? vec3(0.018, 0.044, 0.058) : vec3(0.030, 0.044, 0.038);
     vec3 body = deep * (uSunCol.rgb * max(uSun.y, 0.0) * 1.2 + uSky.rgb * 1.45);
     float sh = shadowAt(vP, vec3(0, 1, 0));
     /* low reflections pick up the far bank (hedges and trees), higher ones the sky */
     vec3 bank = vec3(0.035, 0.05, 0.03) * (uSky.rgb * 1.4 + uSunCol.rgb * 0.25 * max(uSun.y, 0.0));
-    vec3 refl = mix(bank, skyCol(R) * vec3(0.85, 0.92, 1.0), smoothstep(0.015, 0.16, R.y + g.x * 0.05));
+    vec3 calmR = reflect(-V, vec3(0.0, 1.0, 0.0));
+    vec3 rr = normalize(mix(calmR, R, 0.7));
+    rr.y = abs(rr.y);
+    vec3 refl = mix(bank, skyCol(rr) * vec3(0.85, 0.92, 1.0), smoothstep(-0.01, 0.15, rr.y));
+    refl = mix(refl, uFog.rgb, clamp(uHor.w * 90.0, 0.0, 0.85));
     vec3 H = normalize(uSun.xyz + V);
     float sp = pow(max(dot(N, H), 0.0), 400.0) * 10.0 * sh;
     vec3 col = mix(body, refl, fr) + uSunCol.rgb * sp + headlights(vP, N) * 0.05;
