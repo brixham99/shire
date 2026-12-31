@@ -18,7 +18,10 @@ void main() {
     n = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);
     vec3 P = p + iP.xyz;
     float hue = iR.y;
-    vC = vec4(aC.rgb * mix(vec3(0.92, 1.0, 0.9), vec3(1.08, 1.0, 0.86), hue), aC.a);
+    vec3 treeTint = hue < 0.5
+          ? mix(vec3(0.88, 1.02, 1.02), vec3(1.0), hue * 2.0)
+          : mix(vec3(1.0), vec3(1.16, 1.02, 0.73), (hue - 0.5) * 2.0);
+    vC = vec4(aC.rgb * treeTint, aC.a);
 #else
     vec3 P = (uModel * vec4(p, 1.0)).xyz;
     n = mat3(uModel) * n;

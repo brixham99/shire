@@ -22,6 +22,21 @@ void main() {
 #endif
 #endif
     vec4 a = texture(tAlb, vec3(uv, float(layer)));
+#ifdef TREE
+#ifndef CARDS
+    if (mat == 1 && dist < 100.0) {
+        /* Blend foliage projections across curved crowns to hide straight seams. */
+        vec3 tn = normalize(vN);
+        vec3 tw = tn * tn; tw *= tw; tw *= tw;
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
+        vec3 tp = (vP + vec3(uOrg.x, 0.0, uOrg.y)) / 2.6;
+        vec4 blended = texture(tAlb, vec3(tp.zy, 6.0)) * tw.x
+                     + texture(tAlb, vec3(tp.xz + vec2(0.31, 0.17), 6.0)) * tw.y
+                     + texture(tAlb, vec3(tp.xy + vec2(0.63, 0.41), 6.0)) * tw.z;
+        a = mix(blended, a, smoothstep(75.0, 100.0, dist));
+    }
+#endif
+#endif
     vec4 d = texture(tDet, vec3(uv, float(layer)));
 #ifdef TREE
     {   /* trees: a lean foliage path (they are drawn in their thousands, with plenty of overdraw) */
@@ -36,6 +51,7 @@ void main() {
         }
         alb *= mix(1.0, 0.7, uWx.z * step(0.5, N.y));
         float leaf = (mat == 1 || mat == 8) ? 1.0 : 0.0;
+        alb *= mix(1.0, mix(0.72, 1.08, smoothstep(-0.85, 0.75, N.y)), leaf);
         float ndl = max(dot(N, uSun.xyz), 0.0), back = max(-dot(N, uSun.xyz), 0.0) * 0.6 * leaf;
         float sh = dist < 70.0 ? shadowAt(vP, N) : 1.0;
         vec3 amb = uSky.rgb * (0.6 + 0.4 * N.y) * 0.85 + uHor.rgb * 0.25 * (1.0 - abs(N.y));
@@ -92,7 +108,11 @@ void main() {
     } else if (layer == 4) {
         strength = 0.35;
     }
-    if (layer == 19) { alb = a.rgb * vC.rgb; rough = 0.24; spec = 0.6; ao = 1.0; strength = 0.0; porous = 0.0; }
+    if (layer == 19) {
+        alb = a.rgb * vC.rgb; rough = 0.30; spec = 0.25; ao = 1.0; strength = 0.0; porous = 0.0;
+        /* number-plate illumination when the vehicle's lights are on */
+        add = alb * clamp(max(uLampB.x, uLampA.x), 0.0, 1.0) * uMisc.x * 0.65;
+    }
     if (mat == 6) {   /* lamps: which group and how bright */
         int g = int(emis * 255.0 + 0.5);
         float on = g == 1 ? uLampA.x : g == 2 ? uLampA.y : g == 3 ? uLampA.z : g == 4 ? uLampA.w : g == 5 ? uLampB.x : g == 6 ? uLampB.y : g == 7 ? uLampB.z : 0.0;

@@ -41,7 +41,7 @@ void main() {
     float ang = var * 3.14159; vec2 rd = vec2(cos(ang), sin(ang));
     vec2 ruv = vec2(dot(w, rd), dot(w, vec2(-rd.y, rd.x)));
     if (type == 0) alb = grass * mix(vec3(0.85, 0.95, 0.8), vec3(1.0), nz2);
-    else if (type == 1) { alb = grass * vec3(1.12, 1.05, 0.72); alb = mix(alb, vec3(0.95, 0.9, 0.55), smoothstep(0.62, 0.8, nz2) * 0.4); }
+    else if (type == 1) { alb = grass * vec3(1.12, 1.05, 0.72); alb = mix(alb, vec3(0.80, 0.78, 0.48), smoothstep(0.62, 0.8, nz2) * 0.25); }
     else if (type == 2 || type == 3 || type == 7) {
         vec4 wt = texture(tAlb, vec3(ruv / vec2(3.0, 3.0), 12.0)); vec4 wd = texture(tDet, vec3(ruv / 3.0, 12.0));
         vec3 crop = type == 2 ? wt.rgb : type == 3 ? wt.rgb * vec3(0.95, 1.02, 0.85) : wt.rgb * vec3(0.85, 0.78, 0.65);
@@ -91,6 +91,15 @@ void main() {
         float hl = smoothstep(2.5 + dist * 0.002, 0.0, edge);
         alb = mix(alb, vec3(0.1, 0.15, 0.06), hl * 0.85);
         if (type == 6) alb = vec3(0.1, 0.15, 0.06) * (0.7 + 0.6 * nz2);
+    }
+    /* broad, soft changes in pasture and crop growth */
+    float broad = texture(tNoise, w / 67.0 + vec2(0.21, 0.73)).b;
+    float smallPatch = texture(tNoise, w / 11.0 + vec2(0.54, 0.12)).r;
+    alb *= mix(vec3(0.86, 0.94, 0.90), vec3(1.10, 1.04, 0.88), smoothstep(0.2, 0.8, broad));
+    alb *= 0.94 + 0.12 * smallPatch;
+    if (type == 5 && garden < 0.5) {
+        float grey = dot(alb, vec3(0.299, 0.587, 0.114));
+        alb = mix(alb, vec3(grey) * vec3(1.03, 1.0, 0.78), 0.18);
     }
     alb *= 0.88 + 0.24 * nz;
     float ao = 1.0 - vA.w * 0.45;

@@ -12,9 +12,14 @@ void main() {
     float hw = vM.w / 255.0 * 4.0;
     float u = vUV.x, s = vUV.y;
     float nz = texture(tNoise, W / 9.0).r, nz2 = texture(tNoise, W / 2.7).g, nz3 = texture(tNoise, W / 31.0).b;
-    vec3 alb = a.rgb * (0.7 + 0.25 * nz3);
+    vec4 second = texture(tAlb, vec3(mat2(0.8, -0.6, 0.6, 0.8) * W / 5.3 + vec2(0.37, 0.61), 10.0));
+    vec3 aggregate = mix(a.rgb, second.rgb, 0.30);
+    vec3 calm = vec3(dot(aggregate, vec3(0.333))) * vec3(1.0, 0.99, 0.96);
+    aggregate = mix(aggregate, calm, 0.25);
+    aggregate = mix(aggregate, vec3(0.19, 0.188, 0.18), mix(0.15, 0.42, smoothstep(5.0, 70.0, dist)));
+    vec3 alb = aggregate * (0.73 + 0.25 * nz3);
     /* patched repairs */
-    alb *= mix(1.0, 0.78, smoothstep(0.62, 0.66, texture(tNoise, W / 17.0 + 0.3).g) * 0.8);
+    alb *= mix(1.0, 0.86, smoothstep(0.60, 0.70, texture(tNoise, W / 17.0 + 0.3).g) * 0.8);
     float rough = 0.72, spec = 0.3, ao = 1.0;
     float au = abs(u);
     vec4 gv = texture(tAlb, vec3(W / 2.0, 2.0)); vec4 gr = texture(tAlb, vec3(W / 3.0, 0.0));
@@ -29,9 +34,13 @@ void main() {
             float trk = smoothstep(0.35, 0.0, abs(au - 0.75)); alb *= 1.0 - trk * 0.12; rough -= trk * 0.12;
         } else {
             /* B-road: dashed white centre line, edge lines, worn edges */
-            float dash = step(fract(s / 9.0), 0.33);
-            float cl = smoothstep(0.07, 0.05, au) * dash;
-            float el = smoothstep(0.06, 0.04, abs(au - (hw - 0.3))) * step(au, hw);
+            float phase = fract(s / 9.0);
+            float fw = max(fwidth(s / 9.0), 0.0001);
+            float dash = smoothstep(0.0, fw, phase) * (1.0 - smoothstep(0.33 - fw, 0.33, phase));
+            float fu = max(fwidth(u), 0.002);
+            float cl = (1.0 - smoothstep(0.06 - fu * 0.5, 0.06 + fu * 0.5, au)) * dash;
+            float ed = abs(au - (hw - 0.3));
+            float el = (1.0 - smoothstep(0.05 - fu * 0.5, 0.05 + fu * 0.5, ed)) * step(au, hw);
             float wear = 0.55 + 0.45 * smoothstep(0.3, 0.7, nz2);
             alb = mix(alb, vec3(0.82, 0.82, 0.78), (cl + el * 0.8) * wear);
             alb = mix(gv.rgb * 0.82, alb, smoothstep(-0.06, 0.30, edgeN));
@@ -40,7 +49,7 @@ void main() {
     }
     /* drains and dips gather puddles */
     float pud = smoothstep(0.58, 0.75, nz) * (0.6 + 0.4 * smoothstep(hw * 0.4, hw, au));
-    vec3 Nn = dist < 90.0 ? perturb(N, vP, tuv, d.rg, 0.6) : N;
+    vec3 Nn = dist < 90.0 ? perturb(N, vP, tuv, d.rg, mix(0.32, 0.10, smoothstep(8.0, 70.0, dist))) : N;
     wetten(alb, rough, spec, 0.3, 1.0, pud);
     float sh = shadowAt(vP, N);
     vec3 col = shade(vP, Nn, V, alb, rough, spec, ao, 0.0, sh);

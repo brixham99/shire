@@ -25,8 +25,11 @@ void main() {
         vec2 drift = vec2(t * 0.004, t * 0.0015) * (0.5 + uWx.w);
         float n = texture(tNoise, cp * 0.12 + drift).r * 0.6 + texture(tNoise, cp * 0.37 + drift * 1.7).g * 0.3 + texture(tNoise, cp * 1.1 + drift * 2.3).r * 0.1;
         float cov = uSky.w;
-        float dens = smoothstep(1.0 - cov * 0.95 - 0.12, 1.0 - cov * 0.95 + 0.25, n);
-        float thick = smoothstep(0.3, 1.0, n) * cov;
+        float n2 = texture(tNoise, cp * 0.23 + drift * 1.3 + vec2(0.19, 0.47)).b;
+        n = clamp((n - 0.48) * 1.18 + 0.48 + (n2 - 0.5) * 0.10, 0.0, 1.0);
+        float dens = smoothstep(1.0 - cov * 0.95 - 0.10, 1.0 - cov * 0.95 + 0.22, n);
+        float above = texture(tNoise, cp * 0.12 + drift + vec2(0.025, 0.045)).r;
+        float thick = smoothstep(0.3, 1.0, n * 0.65 + above * 0.35) * cov;
         vec3 lit = mix(vec3(1.0), uSunCol.rgb * 0.8 + uSky.rgb, 0.5) * (0.5 + 0.6 * uSun.w);
         vec3 dark = mix(uHor.rgb * 0.55, vec3(0.25, 0.27, 0.3) * (0.2 + 0.8 * uSun.w), cov);
         float sdot = max(dot(d, uSunD.xyz), 0.0);
