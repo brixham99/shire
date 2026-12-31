@@ -52,7 +52,7 @@ static void build_tree(int type) {
         int sides = lod == 0 ? 9 : lod == 1 ? 6 : 4;
         vec3 fork = v3(0.08f, P.trunk_h, 0.04f);
         tube(v3(0, -0.4f, 0), fork, P.trunk_r * 1.25f, P.trunk_r * 0.85f, sides, 0.3f);
-        if (lod < 2) tube(fork, v3(0, lerpf(P.trunk_h, P.cy, 0.8f), 0), P.trunk_r * 0.85f, P.trunk_r * 0.3f, sides, 0.3f);   /* the leader */
+        tube(fork, v3(0, lerpf(P.trunk_h, P.cy, lod == 2 ? 0.55f : 0.8f), 0), P.trunk_r * 0.85f, P.trunk_r * (lod == 2 ? 0.42f : 0.3f), sides, 0.3f);   /* the leader */
         /* clump centres on the crown shell: one heart clump, the rest spread round it, upper half favoured */
         vec3 cc[20]; float cr[20] = { 0 };
         vec3 C = v3(0, P.cy, 0);
@@ -117,12 +117,18 @@ static void build_tree(int type) {
         }
         /* the solid part is drawn back-face culled; the leaf cards after it, two-sided */
         TT[type].cut[lod] = m->n;
+        if (lod == 2) for (int k = 0; k < 8; k++) {
+            int ci = (k * 2 + 1) % P.clumps;
+            if (ci == 0) ci = 1;
+            float r = cr[ci] * 1.15f;
+            canopy_cards(cc[ci], r, r * (P.droop > 0 ? 1.2f : 0.9f), r, 7, P.tile, r * 0.85f, P.leaf, seed * 17 + k);
+        }
         if (lod < 2) for (int k = 0; k < P.clumps; k++) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
             if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 40 : 58, P.tile, ((type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f) * .50f, P.leaf, seed * 31 + k);
-            else canopy_cards(cc[k], r, ry, r, 12, P.tile, r * .72f, P.leaf, seed * 31 + k);
+            else canopy_cards(cc[k], r * 1.06f, ry * 1.06f, r * 1.06f, 18, P.tile, r * .62f, P.leaf, seed * 31 + k);
         }
     }
     TT[type].h = P.cy + P.ry * 1.1f;
@@ -198,7 +204,7 @@ static float mx_front_bulge(float y) {
     /* rounded nose: fullest around the lamp line, falling back over the bonnet lip and under the bumper */
     float upper = smoothstepf(0.58f, 0.86f, y);
     float lower = 1.0f - smoothstepf(0.30f, 0.50f, y);
-    return 0.115f - 0.210f * upper - 0.105f * lower;
+    return 0.070f - 0.180f * upper - 0.080f * lower;
 }
 static float mx_rear_bulge(float y) {
     /* tail curves in toward the glass and tucks under the bumper */
@@ -609,7 +615,7 @@ static void build_modelx(void) {
         0.00f, 1.015f,  0.04f, 1.105f,  0.07f, 1.215f,  0.12f, 1.350f,  0.18f, 1.480f,
         0.25f, 1.580f,  0.33f, 1.640f,  0.43f, 1.675f,  0.52f, 1.670f,  0.58f, 1.620f,
         0.64f, 1.520f,  0.69f, 1.380f,  0.73f, 1.235f,  0.78f, 1.090f,  0.83f, 1.020f,
-        0.89f, 0.955f,  0.94f, 0.885f,  0.98f, 0.805f,  1.00f, 0.735f
+        0.89f, 0.940f,  0.94f, 0.850f,  0.98f, 0.760f,  1.00f, 0.680f
     };
     /* Rising SUV beltline: high chunky doors (1.06m front rising to 1.18m rear haunch!) */
     static const float belt[] = {
