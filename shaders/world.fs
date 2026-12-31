@@ -123,7 +123,14 @@ void main() {
     if (mat == 4 || mat == 5 || mat == 12 || mat == 11) {   /* reflections of the sky */
         vec3 R = reflect(-V, Nn);
         float fr = mix(mat == 4 ? 0.04 : 0.3, 1.0, pow(1.0 - max(dot(Nn, V), 0.0), 5.0)) * (mat == 4 ? 0.7 : 1.0);
-        col += skyCol(R) * fr * (R.y > 0.0 ? mix(0.5, 1.0, sh) : 0.15) * 0.8;
+        if (mat == 4) {
+            float horizon = exp(-pow((R.y - 0.10) * 5.0, 2.0));
+            vec3 env = R.y >= 0.0 ? skyCol(R) : mix(uHor.rgb, vec3(0.05, 0.065, 0.04), clamp(-R.y * 4.0, 0.0, 1.0)) * 0.65;
+            col += env * (fr * 0.85 + 0.025) * mix(0.65, 1.0, sh);
+            col += uHor.rgb * horizon * 0.035 * (0.3 + 0.7 * sh);
+        } else {
+            col += skyCol(R) * fr * (R.y > 0.0 ? mix(0.5, 1.0, sh) : 0.15) * 0.8;
+        }
     }
     col += add;
     oC = vec4(fogApply(col, vP, V), 1.0);

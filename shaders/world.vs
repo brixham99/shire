@@ -14,7 +14,15 @@ void main() {
     vec3 p = aP, n = aN;
 #ifdef TREE
     float c = cos(iR.x), s = sin(iR.x);
-    p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c) * iP.w;
+    float tv = fract(sin(iR.x * 17.13 + 1.7) * 437.585);
+    float tw = fract(tv * 7.31 + .37);
+    float crownBlend = smoothstep(1.5, 6.0, aP.y);
+    vec3 ap = aP;
+    ap.xz *= mix(1.0, mix(0.88, 1.13, tv), crownBlend);
+    ap.y *= mix(0.92, 1.08, tw);
+    ap.x += (tv - 0.5) * 0.65 * crownBlend;
+    ap.z += (tw - 0.5) * 0.50 * crownBlend;
+    p = vec3(ap.x * c + ap.z * s, ap.y, -ap.x * s + ap.z * c) * iP.w;
     n = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);
     vec3 P = p + iP.xyz;
     float hue = iR.y;

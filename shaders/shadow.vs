@@ -10,7 +10,15 @@ uniform mat4 uSM;
 void main() {
 #ifdef TREE
     float c = cos(iR.x), s = sin(iR.x);
-    vec3 P = vec3(aP.x * c + aP.z * s, aP.y, -aP.x * s + aP.z * c) * iP.w + iP.xyz;
+    float tv = fract(sin(iR.x * 17.13 + 1.7) * 437.585);
+    float tw = fract(tv * 7.31 + .37);
+    float crownBlend = smoothstep(1.5, 6.0, aP.y);
+    vec3 ap = aP;
+    ap.xz *= mix(1.0, mix(0.88, 1.13, tv), crownBlend);
+    ap.y *= mix(0.92, 1.08, tw);
+    ap.x += (tv - 0.5) * 0.65 * crownBlend;
+    ap.z += (tw - 0.5) * 0.50 * crownBlend;
+    vec3 P = vec3(ap.x * c + ap.z * s, ap.y, -ap.x * s + ap.z * c) * iP.w + iP.xyz;
 #else
     vec3 P = (uModel * vec4(aP, 1.0)).xyz;
 #endif

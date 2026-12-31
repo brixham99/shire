@@ -533,7 +533,7 @@ static void build_wheel(vmodel *vm, float r, float w, int style) {
     disc(v3(0, w * 0.24f, 0), v3(0, 1, 0), rim * 0.97f, 24);
     /* metallic brake disc + subtle red caliper on Model X */
     if (style == 0) {
-        BR.mat = M_OPAQUE; BR.col = v3(0.11f, 0.115f, 0.12f);
+        BR.mat = M_OPAQUE; BR.col = v3(0.065f, 0.066f, 0.070f);
         disc(v3(0, w * 0.26f, 0), v3(0, 1, 0), rim * 0.60f, 20);
         BR.mat = M_PAINT; BR.col = v3(0.75f, 0.06f, 0.06f);
         box(v3(rim * 0.42f, w * 0.25f, -rim * 0.22f), v3(rim * 0.74f, w * 0.35f, rim * 0.22f));
@@ -544,7 +544,7 @@ static void build_wheel(vmodel *vm, float r, float w, int style) {
     BR.col = style == 0 ? v3(0.10f, 0.105f, 0.115f) : style == 1 ? v3(0.50f, 0.52f, 0.55f) : v3(0.75f, 0.62f, 0.14f);
     lathe(lip, 4, 24, 1);
     if (style == 0) {   /* Tesla Model X 22" 10-spoke gunmetal turbine wheel */
-        BR.mat = M_OPAQUE; BR.col = v3(0.045f, 0.047f, 0.052f);
+        BR.mat = M_OPAQUE; BR.col = v3(0.032f, 0.034f, 0.039f);
         for (int k = 0; k < 10; k++) {
             float a = TAU * k / 10.0f, b = a + 0.18f, tw = 0.22f;
             float r0 = rim * 0.22f, r1 = rim * 0.96f;
@@ -632,6 +632,25 @@ static float mx_surface(const mesh *m,int axis,float sign,float a,float b,float 
     }
     return best;
 }
+static float mx_top_y(const mesh *m,float x,float z) {
+    float best=-100;
+    for(int i=0;i+2<m->n;i+=3) {
+        const V *v=&m->v[i];
+        if(v[0].m[1]!=M_PAINT)continue;
+        float x0=v[0].p[0],z0=v[0].p[2],x1=v[1].p[0],z1=v[1].p[2],x2=v[2].p[0],z2=v[2].p[2];
+        if(x<fminf(x0,fminf(x1,x2))||x>fmaxf(x0,fmaxf(x1,x2)))continue;
+        if(z<fminf(z0,fminf(z1,z2))||z>fmaxf(z0,fmaxf(z1,z2)))continue;
+        float den=(z1-z2)*(x0-x2)+(x2-x1)*(z0-z2);
+        if(fabsf(den)<1e-10f)continue;
+        float l0=((z1-z2)*(x-x2)+(x2-x1)*(z-z2))/den;
+        float l1=((z2-z0)*(x-x2)+(x0-x2)*(z-z2))/den;
+        float l2=1-l0-l1;
+        if(l0<-.0001f||l1<-.0001f||l2<-.0001f)continue;
+        best=fmaxf(best,l0*v[0].p[1]+l1*v[1].p[1]+l2*v[2].p[1]);
+    }
+    return best;
+}
+
 /* Flat cabin graphics in the nominal driver's view. */
 static void mx_cabin_rect(float x0,float y0,float x1,float y1,float depth,vec3 col,int screen) {
     BR.layer=0;BR.mat=screen?M_LAMP:M_OPAQUE;BR.emis=screen?LAMP_SCREEN/255.f:0;BR.col=col;
@@ -769,8 +788,8 @@ static void build_modelx(void) {
     PANEL(1,-.40f,.40f,.335f,.335f,.015f,.015f,.009f,M_OPAQUE,0,v3(.03f,.03f,.03f),1);
     for(int side=-1;side<=1;side+=2) {
         /* slim swept headlamps: narrow by the nose, rising and widening toward the outer corners */
-        PANEL(1,side*.20f,side*.76f,.705f,.750f,.017f,.027f,.010f,M_OPAQUE,0,v3(.10f,.10f,.11f),1);
-        PANEL(1,side*.225f,side*.745f,.707f,.748f,.008f,.015f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
+        PANEL(1,side*.18f,side*.765f,.704f,.748f,.021f,.034f,.010f,M_OPAQUE,0,v3(.045f,.047f,.052f),1);
+        PANEL(1,side*.205f,side*.748f,.706f,.747f,.010f,.019f,.018f,M_LAMP,LAMP_HEAD,v3(.86f,.91f,.97f),1);
         PANEL(1,side*.24f,side*.73f,.693f,.734f,.005f,.007f,.023f,M_LAMP,LAMP_DRL,v3(.95f,.97f,1),1);
         PANEL(1,side*.44f,side*.68f,.465f,.495f,.022f,.025f,.009f,M_OPAQUE,0,v3(.025f,.025f,.028f),1);
 
@@ -1032,6 +1051,38 @@ static void build_modelx(void) {
             prev0=a;prev1=b;
         }
     }
+    /* Bonnet shut lines tapering from the windscreen toward the nose. */
+    BR.m=&vm->body;br_reset();BR.layer=0;BR.mat=M_OPAQUE;BR.col=v3_scale(vm->paint,.32f);
+    for(int side=-1;side<=1;side+=2) {
+        vec3 p0={0},p1={0};int valid=0;
+        for(int i=0;i<=18;i++) {
+            float t=i/18.f;
+            float z=lerpf((.782f-.5f)*vm->len,(.975f-.5f)*vm->len,t);
+            float x=side*lerpf(.76f,.64f,t);
+            float ya=mx_top_y(&vm->body,x-.004f,z),yb=mx_top_y(&vm->body,x+.004f,z);
+            vec3 a=v3(x-.004f,ya+.005f,z),b=v3(x+.004f,yb+.005f,z);
+            if(valid&&ya>-50&&yb>-50)mx_double_quad(p0,p1,b,a);
+            p0=a;p1=b;valid=ya>-50&&yb>-50;
+        }
+    }
+    /* Fine tailgate outline around the rear number plate and lamps. */
+    {
+        const float pts[][2]={{.69f,1.105f},{.70f,.91f},{.62f,.65f},{.48f,.56f},{-.48f,.56f},{-.62f,.65f},{-.70f,.91f},{-.69f,1.105f}};
+        for(int k=0;k<7;k++)for(int j=0;j<8;j++) {
+            float t0=j/8.f,t1=(j+1)/8.f;
+            vec3 q[4];
+            float dx=pts[k+1][0]-pts[k][0],dy=pts[k+1][1]-pts[k][1];
+            float l=sqrtf(dx*dx+dy*dy);
+            for(int e=0;e<4;e++) {
+                float t=(e==1||e==2)?t1:t0,sg=e<2?-1.f:1.f;
+                float x=lerpf(pts[k][0],pts[k+1][0],t)-dy/l*.004f*sg;
+                float y=lerpf(pts[k][1],pts[k+1][1],t)+dx/l*.004f*sg;
+                q[e]=v3(x,y,mx_fascia_z(0,x,y)-.005f);
+            }
+            mx_double_quad(q[0],q[1],q[2],q[3]);
+        }
+    }
+
     /* Model X glazing coordinates: longitudinal position, side or roof surface. */
     for(int i=0;i<vm->glass.n;i++) {
         V *v=&vm->glass.v[i];
