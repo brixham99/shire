@@ -840,73 +840,96 @@ static int road_pub(const hood *H, const house *hs, int nh, const redge *ce, lan
 static void lm_quad(vec3 a, vec3 b, vec3 c, vec3 d) { quad_uv(a, b, c, d, 0, 0, 1, 1); }
 /* vertical wall quad facing outward: corners bottom-left, bottom-right, top-right, top-left as seen from outside */
 static void wall_quad(float x0, float y0, float x1, float y1, float z, int face) {
-    if (face > 0) lm_quad(v3(x0, y0, z), v3(x1, y0, z), v3(x1, y1, z), v3(x0, y1, z));
-    else lm_quad(v3(x1, y0, z), v3(x0, y0, z), v3(x0, y1, z), v3(x1, y1, z));
+    float u = (x1 - x0) / (BR.uvs > 0.1f ? BR.uvs : 2.0f);
+    float v = (y1 - y0) / (BR.uvs > 0.1f ? BR.uvs : 2.0f);
+    if (face > 0) quad_uv(v3(x0, y0, z), v3(x1, y0, z), v3(x1, y1, z), v3(x0, y1, z), 0, 0, u, v);
+    else quad_uv(v3(x1, y0, z), v3(x0, y0, z), v3(x0, y1, z), v3(x1, y1, z), 0, 0, u, v);
 }
 static void lancet(float x, float yb, float z, int face, float w, float h, float emis) {
-    float zf = z + face * 0.03f, top = yb + h, spring = top - w * 1.1f;
-    BR.mat = M_OPAQUE; BR.layer = L_STONE; BR.col = v3(0.80f, 0.78f, 0.70f);
-    wall_quad(x - w - 0.12f, yb - 0.08f, x + w + 0.12f, spring, zf, face);
-    BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.05f, 0.06f, 0.08f); BR.emis = emis;
-    wall_quad(x - w, yb, x + w, spring, zf + face * 0.012f, face);
+    float zf = z + face * 0.035f, top = yb + h, spring = top - w * 1.15f;
+    BR.mat = M_OPAQUE; BR.layer = L_STONE; BR.col = v3(0.84f, 0.80f, 0.72f); BR.uvs = 1.6f;
+    /* stone surround + sill */
+    wall_quad(x - w - 0.14f, yb - 0.08f, x + w + 0.14f, spring + 0.06f, zf, face);
     vec3 n = v3(0, 0, (float)face);
-    vec3 a = v3(x - w, spring, zf + face * 0.012f), b = v3(x + w, spring, zf + face * 0.012f), c = v3(x, top, zf + face * 0.012f);
-    if (face > 0) tri_n(a, b, c, n, n, n, 0, 0, 1, 0, .5f, 1); else tri_n(b, a, c, n, n, n, 0, 0, 1, 0, .5f, 1);
+    { vec3 a = v3(x - w - 0.14f, spring, zf), b = v3(x + w + 0.14f, spring, zf), c = v3(x, top + 0.14f, zf);
+      if (face > 0) tri_n(a, b, c, n, n, n, 0, 0, 1, 0, .5f, 1); else tri_n(b, a, c, n, n, n, 0, 0, 1, 0, .5f, 1); }
+    float sz0 = face > 0 ? z - 0.02f : z - 0.14f, sz1 = face > 0 ? z + 0.14f : z + 0.02f;
+    box(v3(x - w - 0.18f, yb - 0.14f, sz0), v3(x + w + 0.18f, yb - 0.02f, sz1));
+    /* gothic glass */
+    float gz = zf + face * 0.015f;
+    BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.05f, 0.06f, 0.09f); BR.emis = emis;
+    wall_quad(x - w, yb, x + w, spring, gz, face);
+    { vec3 a = v3(x - w, spring, gz), b = v3(x + w, spring, gz), c = v3(x, top, gz);
+      if (face > 0) tri_n(a, b, c, n, n, n, 0, 0, 1, 0, .5f, 1); else tri_n(b, a, c, n, n, n, 0, 0, 1, 0, .5f, 1); }
     BR.emis = 0; BR.mat = M_OPAQUE;
+    /* stone tracery: central mullion and transom */
+    float tz = gz + face * 0.012f;
+    BR.layer = L_STONE; BR.col = v3(0.76f, 0.72f, 0.64f);
+    wall_quad(x - 0.035f, yb, x + 0.035f, top - 0.12f, tz, face);
+    wall_quad(x - w, spring - 0.035f, x + w, spring + 0.035f, tz, face);
 }
 static void gable_roof(float x0, float x1, float ze, float ridge, float eaves, int layer, vec3 col) {
     BR.layer = layer; BR.col = col; BR.mat = M_OPAQUE;
+    float sl = sqrtf(ze * ze + (ridge - eaves) * (ridge - eaves));
+    float u = (x1 - x0) / 2.2f, v = sl / 2.2f;
     for (int s = -1; s <= 1; s += 2) {
         vec3 e0 = v3(x0, eaves, s * ze), e1 = v3(x1, eaves, s * ze), r1 = v3(x1, ridge, 0), r0 = v3(x0, ridge, 0);
-        if (s > 0) lm_quad(e0, e1, r1, r0); else lm_quad(e1, e0, r0, r1);
-        vec3 d = v3(0, -0.12f, 0);
-        if (s > 0) lm_quad(v3_add(e0, d), v3_add(e1, d), e1, e0); else lm_quad(v3_add(e1, d), v3_add(e0, d), e0, e1);
+        if (s > 0) quad_uv(e0, e1, r1, r0, 0, 0, u, v); else quad_uv(e1, e0, r0, r1, 0, 0, u, v);
+        vec3 d = v3(0, -0.14f, 0);
+        if (s > 0) quad_uv(v3_add(e0, d), v3_add(e1, d), e1, e0, 0, 0, u, 0.1f); else quad_uv(v3_add(e1, d), v3_add(e0, d), e0, e1, 0, 0, u, 0.1f);
+        if (s > 0) quad_uv(v3_add(e1, d), v3_add(e0, d), v3_add(r0, d), v3_add(r1, d), 0, 0, u, v); else quad_uv(v3_add(e0, d), v3_add(e1, d), v3_add(r1, d), v3_add(r0, d), 0, 0, u, v);
     }
+    /* ridge roll */
+    tube(v3(x0, ridge + 0.04f, 0), v3(x1, ridge + 0.04f, 0), 0.13f, 0.13f, 6, 0.4f);
 }
 static void gable_end(float x, float zb, float eaves, float ridge, int face, int layer, vec3 col) {
-    BR.layer = layer; BR.col = col;
+    BR.layer = layer; BR.col = col; BR.mat = M_OPAQUE;
+    float sc = BR.uvs > 0.1f ? BR.uvs : 2.2f;
     vec3 n = v3((float)face, 0, 0);
     vec3 a = v3(x, eaves, -zb), b = v3(x, eaves, zb), c = v3(x, ridge, 0);
-    if (face > 0) tri_n(a, c, b, n, n, n, 0, 0, 0, 0, 0, 0); else tri_n(a, b, c, n, n, n, 0, 0, 0, 0, 0, 0);
+    if (face > 0) tri_n(a, c, b, n, n, n, -zb / sc, -eaves / sc, 0, -ridge / sc, zb / sc, -eaves / sc);
+    else tri_n(a, b, c, n, n, n, -zb / sc, -eaves / sc, zb / sc, -eaves / sc, 0, -ridge / sc);
 }
 
 /* 5x7 capitals for pub signs */
 static const char *glyph5(char ch) {
     switch (ch) {
-    case 'A': return "01110""10001""10001""11111""10001""10001""10001";
-    case 'B': return "11110""10001""10001""11110""10001""10001""11110";
-    case 'C': return "01110""10001""10000""10000""10000""10001""01110";
-    case 'D': return "11110""10001""10001""10001""10001""10001""11110";
-    case 'E': return "11111""10000""10000""11110""10000""10000""11111";
-    case 'F': return "11111""10000""10000""11110""10000""10000""10000";
-    case 'G': return "01110""10001""10000""10111""10001""10001""01111";
-    case 'H': return "10001""10001""10001""11111""10001""10001""10001";
-    case 'I': return "01110""00100""00100""00100""00100""00100""01110";
-    case 'K': return "10001""10010""10100""11000""10100""10010""10001";
-    case 'L': return "10000""10000""10000""10000""10000""10000""11111";
-    case 'M': return "10001""11011""10101""10101""10001""10001""10001";
-    case 'N': return "10001""11001""10101""10011""10001""10001""10001";
-    case 'O': return "01110""10001""10001""10001""10001""10001""01110";
-    case 'P': return "11110""10001""10001""11110""10000""10000""10000";
-    case 'R': return "11110""10001""10001""11110""10100""10010""10001";
-    case 'S': return "01111""10000""10000""01110""00001""00001""11110";
-    case 'T': return "11111""00100""00100""00100""00100""00100""00100";
-    case 'U': return "10001""10001""10001""10001""10001""10001""01110";
-    case 'W': return "10001""10001""10001""10101""10101""11011""10001";
-    case 'Y': return "10001""10001""01010""00100""00100""00100""00100";
+    case 'A': return "01110100011000111111100011000110001";
+    case 'B': return "11110100011000111110100011000111110";
+    case 'C': return "01110100011000010000100001000101110";
+    case 'D': return "11100100101000110001100011001011100";
+    case 'E': return "11111100001000011110100001000011111";
+    case 'F': return "11111100001000011110100001000010000";
+    case 'G': return "01110100011000010111100011000101110";
+    case 'H': return "10001100011000111111100011000110001";
+    case 'I': return "11111001000010000100001000010011111";
+    case 'K': return "10001100101010011000101001001010001";
+    case 'L': return "10000100001000010000100001000011111";
+    case 'M': return "10001110111010110001100011000110001";
+    case 'N': return "10001110011010110011100011000110001";
+    case 'O': return "01110100011000110001100011000101110";
+    case 'P': return "11110100011000111110100001000010000";
+    case 'R': return "11110100011000111110101001001010001";
+    case 'S': return "01111100001000001110000010000111110";
+    case 'T': return "11111001000010000100001000010000100";
+    case 'U': return "10001100011000110001100011000101110";
+    case 'V': return "10001100011000110001010100101000100";
+    case 'W': return "10001100011000110001101011101110001";
+    case 'X': return "10001100010101000100010101000110001";
+    case 'Y': return "10001100010101000100001000010000100";
     default: return 0;
     }
 }
 static void sign_text(const char *txt, float cx, float cy, float z, int face, float px, vec3 col) {
     int n = (int)strlen(txt); float w = n * 6 * px;
-    float x = cx - w * 0.5f;
     BR.layer = 0; BR.mat = M_OPAQUE; BR.col = col;
     for (int i = 0; i < n; i++) {
         const char *g = glyph5(txt[i]);
         if (g) for (int r = 0; r < 7; r++) for (int c = 0; c < 5; c++) if (g[r * 5 + c] == '1') {
-            float gx = x + (i * 6 + c) * px, gy = cy + (3 - r) * px;
-            float xa = face > 0 ? gx : gx + px, xb = face > 0 ? gx + px : gx;
-            wall_quad(fminf(xa, xb), gy - px, fmaxf(xa, xb), gy, z, face);
+            float off = (i * 6 + c) * px - w * 0.5f;
+            float gx = face > 0 ? cx + off : cx - off - px;
+            float gy = cy + (3 - r) * px;
+            wall_quad(gx, gy - px, gx + px, gy, z, face);
         }
     }
 }
@@ -914,170 +937,339 @@ static void sign_text(const char *txt, float cx, float cy, float z, int face, fl
 static void church(const landmark *L, int lod) {
     uint32_t q = L->h;
     br_place((float)(L->x - CX0), L->y, (float)(L->z - CZ0), L->yaw, 1);
-    BR.uvs = 2.2f; BR.mat = M_OPAQUE;
-    vec3 stone = v3(0.86f, 0.82f, 0.72f), slate = v3(0.55f, 0.56f, 0.60f);
-    /* churchyard: low stone wall with a gap for the lychgate, facing the road (+z) */
-    float X0 = -13, X1 = 13, Z0 = -12, Z1 = 13;
-    BR.layer = 0; BR.col = v3(0.62f, 0.60f, 0.54f);
-    box(v3(X0, -0.6f, Z0), v3(X1, 0.85f, Z0 + 0.38f));
-    box(v3(X0, -0.6f, Z0), v3(X0 + 0.38f, 0.85f, Z1));
-    box(v3(X1 - 0.38f, -0.6f, Z0), v3(X1, 0.85f, Z1));
-    box(v3(X0, -0.6f, Z1 - 0.38f), v3(-1.5f, 0.85f, Z1));
-    box(v3(1.5f, -0.6f, Z1 - 0.38f), v3(X1, 0.85f, Z1));
-    BR.col = v3(0.70f, 0.68f, 0.62f);
-    box(v3(X0 - 0.05f, 0.85f, Z0 - 0.05f), v3(X1 + 0.05f, 0.95f, Z0 + 0.43f));
-    /* lychgate */
-    BR.layer = 0; BR.col = stone;
-    box(v3(-1.55f, -0.4f, Z1 - 0.7f), v3(-1.15f, 2.2f, Z1 + 0.5f));
-    box(v3(1.15f, -0.4f, Z1 - 0.7f), v3(1.55f, 2.2f, Z1 + 0.5f));
-    BR.layer = 0; BR.col = v3(0.32f, 0.24f, 0.16f);
-    box(v3(-1.1f, 0.15f, Z1 - 0.15f), v3(1.1f, 1.15f, Z1 - 0.05f));
-    BR.col = slate;
+    BR.uvs = 2.4f; BR.mat = M_OPAQUE; BR.emis = 0;
+    /* stone palette: grey limestone, honey Cotswold limestone, or weathered flint rubble */
+    int st = (q >> 7) % 3;
+    int wl = st == 2 ? L_DRYSTONE : L_STONE;
+    vec3 stone = st == 0 ? v3(0.84f, 0.83f, 0.78f) : st == 1 ? v3(0.96f, 0.88f, 0.72f) : v3(0.76f, 0.74f, 0.68f);
+    vec3 tstone = v3_scale(stone, 0.86f);
+    vec3 quoin = st == 1 ? v3(0.98f, 0.92f, 0.78f) : v3(0.90f, 0.88f, 0.82f);
+    int rl = ((q >> 10) & 1) ? L_SLATE : L_ROOF;
+    vec3 rcol = rl == L_SLATE ? v3(0.56f, 0.60f, 0.66f) : v3(0.70f, 0.66f, 0.58f);
+
+    /* churchyard: weathered drystone wall with stone coping and lychgate gap facing the road (+z) */
+    float X0 = -13.5f, X1 = 13.5f, Z0 = -12.0f, Z1 = 13.0f;
+    BR.layer = L_DRYSTONE; BR.col = v3(0.74f, 0.72f, 0.65f); BR.uvs = 1.8f;
+    box(v3(X0, -0.6f, Z0), v3(X1, 0.92f, Z0 + 0.42f));
+    box(v3(X0, -0.6f, Z0), v3(X0 + 0.42f, 0.92f, Z1));
+    box(v3(X1 - 0.42f, -0.6f, Z0), v3(X1, 0.92f, Z1));
+    box(v3(X0, -0.6f, Z1 - 0.42f), v3(-1.7f, 0.92f, Z1));
+    box(v3(1.7f, -0.6f, Z1 - 0.42f), v3(X1, 0.92f, Z1));
+    BR.layer = L_STONE; BR.col = v3(0.82f, 0.80f, 0.73f);
+    box(v3(X0 - 0.05f, 0.92f, Z0 - 0.05f), v3(X1 + 0.05f, 1.04f, Z0 + 0.47f));
+    box(v3(X0 - 0.05f, 0.92f, Z1 - 0.47f), v3(-1.65f, 1.04f, Z1 + 0.05f));
+    box(v3(1.65f, 0.92f, Z1 - 0.47f), v3(X1 + 0.05f, 1.04f, Z1 + 0.05f));
+    /* lychgate: stone dwarf walls, dark oak posts, timber gate, pitched slate roof */
+    BR.layer = L_STONE; BR.col = stone;
+    box(v3(-1.75f, -0.4f, Z1 - 0.75f), v3(-1.25f, 1.05f, Z1 + 0.55f));
+    box(v3(1.25f, -0.4f, Z1 - 0.75f), v3(1.75f, 1.05f, Z1 + 0.55f));
+    BR.layer = L_PLANK; BR.col = v3(0.30f, 0.22f, 0.14f);
+    box(v3(-1.62f, 1.05f, Z1 - 0.60f), v3(-1.38f, 2.45f, Z1 - 0.36f));
+    box(v3(-1.62f, 1.05f, Z1 + 0.18f), v3(-1.38f, 2.45f, Z1 + 0.42f));
+    box(v3(1.38f, 1.05f, Z1 - 0.60f), v3(1.62f, 2.45f, Z1 - 0.36f));
+    box(v3(1.38f, 1.05f, Z1 + 0.18f), v3(1.62f, 2.45f, Z1 + 0.42f));
+    box(v3(-1.20f, 0.15f, Z1 - 0.14f), v3(1.20f, 1.15f, Z1 - 0.04f));
+    BR.layer = L_SLATE; BR.col = v3(0.50f, 0.54f, 0.60f);
     for (int s = -1; s <= 1; s += 2) {
-        float ze = Z1 - 0.1f + s * 1.15f, zr = Z1 - 0.1f;
-        vec3 e0 = v3(-1.9f, 2.25f, ze), e1 = v3(1.9f, 2.25f, ze), r1 = v3(1.9f, 3.25f, zr), r0 = v3(-1.9f, 3.25f, zr);
-        if (s > 0) lm_quad(e0, e1, r1, r0); else lm_quad(e1, e0, r0, r1);
+        float ze = Z1 - 0.08f + s * 1.25f, zr = Z1 - 0.08f;
+        vec3 e0 = v3(-2.1f, 2.40f, ze), e1 = v3(2.1f, 2.40f, ze), r1 = v3(2.1f, 3.55f, zr), r0 = v3(-2.1f, 3.55f, zr);
+        if (s > 0) quad_uv(e0, e1, r1, r0, 0, 0, 2.0f, 1.0f); else quad_uv(e1, e0, r0, r1, 0, 0, 2.0f, 1.0f);
     }
-    /* nave */
-    float nx0 = -8.2f, nx1 = 3.2f, nd = 3.6f, ne = 5.4f, nr = 8.3f;
-    BR.layer = 0; BR.col = stone; BR.uvs = 2.2f;
-    box_skip(v3(nx0, -1.2f, -nd), v3(nx1, ne, nd), 0);
-    gable_end(nx0, nd, ne, nr, -1, 0, stone);
-    gable_roof(nx0 - 0.3f, nx1 + 0.1f, nd + 0.35f, nr, ne - 0.25f, 0, slate);
+
+    /* nave with darker plinth, buttresses and quoins */
+    float nx0 = -8.2f, nx1 = 3.4f, nd = 3.8f, ne = 5.6f, nr = 8.6f;
+    BR.uvs = 2.4f; BR.layer = wl; BR.col = stone;
+    box_skip(v3(nx0, -1.2f, -nd), v3(nx1, ne, nd), 8);
+    BR.layer = L_DRYSTONE; BR.col = v3(0.56f, 0.54f, 0.48f);
+    box_skip(v3(nx0 - 0.08f, -1.2f, -nd - 0.08f), v3(nx1 + 0.08f, 0.55f, nd + 0.08f), 8);
+    BR.layer = wl; BR.col = stone;
+    gable_end(nx0, nd, ne, nr, -1, wl, stone);
+    gable_end(nx1, nd, ne, nr, 1, wl, stone);
+    gable_roof(nx0 - 0.35f, nx1 + 0.2f, nd + 0.42f, nr, ne - 0.25f, rl, rcol);
+    /* stepped nave buttresses */
+    BR.layer = L_STONE; BR.col = quoin; BR.uvs = 1.8f;
+    for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 4; k++) {
+        float bx = nx0 + 0.6f + k * 3.35f;
+        float z0 = s > 0 ? nd - 0.05f : -nd - 0.62f, z1 = s > 0 ? nd + 0.62f : -nd + 0.05f;
+        box(v3(bx - 0.28f, -0.8f, z0), v3(bx + 0.28f, 3.8f, z1));
+    }
+
     /* chancel, lower and narrower, at the east end */
-    BR.layer = 0; BR.col = stone;
-    box(v3(nx1, -1.2f, -2.7f), v3(nx1 + 4.6f, 4.6f, 2.7f));
-    gable_end(nx1 + 4.6f, 2.7f, 4.6f, 6.9f, 1, 0, stone);
-    gable_roof(nx1 - 0.1f, nx1 + 4.9f, 3.0f, 6.9f, 4.35f, 0, slate);
-    /* tower at the west end */
-    float tx0 = nx0 - 4.4f, tx1 = nx0 + 0.1f, td = 2.5f, th = 13.5f;
-    BR.layer = 0; BR.col = v3(0.82f, 0.78f, 0.68f);
+    BR.uvs = 2.4f; BR.layer = wl; BR.col = stone;
+    box_skip(v3(nx1, -1.2f, -2.85f), v3(nx1 + 4.8f, 4.7f, 2.85f), 8);
+    BR.layer = L_DRYSTONE; BR.col = v3(0.56f, 0.54f, 0.48f);
+    box_skip(v3(nx1, -1.2f, -2.93f), v3(nx1 + 4.88f, 0.50f, 2.93f), 8);
+    gable_end(nx1 + 4.8f, 2.85f, 4.7f, 7.1f, 1, wl, stone);
+    gable_roof(nx1 - 0.1f, nx1 + 5.1f, 3.2f, 7.1f, 4.45f, rl, rcol);
+
+    /* darker west tower with string courses, corner quoins, belfry louvres and clock face */
+    float tx0 = nx0 - 4.6f, tx1 = nx0 + 0.15f, td = 2.65f, th = 14.0f;
+    BR.uvs = 2.3f; BR.layer = wl; BR.col = tstone;
     box(v3(tx0, -1.2f, -td), v3(tx1, th, td));
-    BR.col = v3(0.74f, 0.71f, 0.62f);
-    box(v3(tx0 - 0.18f, th, -td - 0.18f), v3(tx1 + 0.18f, th + 0.35f, td + 0.18f));
+    BR.layer = L_DRYSTONE; BR.col = v3(0.52f, 0.50f, 0.45f);
+    box(v3(tx0 - 0.10f, -1.2f, -td - 0.10f), v3(tx1 + 0.10f, 0.85f, td + 0.10f));
+    /* string courses */
+    BR.layer = L_STONE; BR.col = quoin;
+    box(v3(tx0 - 0.16f, 5.2f, -td - 0.16f), v3(tx1 + 0.16f, 5.48f, td + 0.16f));
+    box(v3(tx0 - 0.16f, 9.6f, -td - 0.16f), v3(tx1 + 0.16f, 9.88f, td + 0.16f));
+    box(v3(tx0 - 0.22f, th, -td - 0.22f), v3(tx1 + 0.22f, th + 0.38f, td + 0.22f));
+    /* alternating corner quoins up the tower */
+    if (!lod) for (int r = 0; r < 14; r++) {
+        float y0 = 1.0f + r * 0.90f, y1 = y0 + 0.46f;
+        float qx = (r & 1) ? 0.48f : 0.32f, qz = (r & 1) ? 0.32f : 0.48f;
+        box(v3(tx0 - 0.05f, y0, td - qz), v3(tx0 + qx, y1, td + 0.05f));
+        box(v3(tx1 - qx, y0, td - qz), v3(tx1 + 0.05f, y1, td + 0.05f));
+        box(v3(tx0 - 0.05f, y0, -td - 0.05f), v3(tx0 + qx, y1, -td + qz));
+        box(v3(tx1 - qx, y0, -td - 0.05f), v3(tx1 + 0.05f, y1, -td + qz));
+    }
+    /* corner buttresses on the west side of the tower */
+    box(v3(tx0 - 0.65f, -0.8f, td - 0.55f), v3(tx0 + 0.1f, 6.8f, td + 0.15f));
+    box(v3(tx0 - 0.65f, -0.8f, -td - 0.15f), v3(tx0 + 0.1f, 6.8f, -td + 0.55f));
+
     if (L->kind == 0) {
+        /* square crenellated parapet with corner pinnacles */
+        BR.layer = L_STONE; BR.col = quoin;
         for (int a = 0; a < 2; a++) for (int b = 0; b < 3; b++) {
-            float bx = a ? tx1 - 0.55f : tx0 - 0.18f, bz = -td - 0.18f + b * (2 * td - 0.5f) / 2.f;
-            box(v3(bx, th + 0.35f, bz), v3(bx + 0.75f, th + 1.25f, bz + 0.7f));
-            float bz2 = a ? td - 0.55f : -td - 0.18f, bx2 = tx0 - 0.18f + b * (tx1 - tx0 + 0.36f - 0.75f) / 2.f;
-            box(v3(bx2, th + 0.35f, bz2), v3(bx2 + 0.75f, th + 1.25f, bz2 + 0.72f));
+            float bx = a ? tx1 - 0.58f : tx0 - 0.22f, bz = -td - 0.22f + b * (2 * td - 0.45f) / 2.f;
+            box(v3(bx, th + 0.38f, bz), v3(bx + 0.80f, th + 1.38f, bz + 0.78f));
+            float bz2 = a ? td - 0.58f : -td - 0.22f, bx2 = tx0 - 0.22f + b * (tx1 - tx0 + 0.44f - 0.80f) / 2.f;
+            box(v3(bx2, th + 0.38f, bz2), v3(bx2 + 0.80f, th + 1.38f, bz2 + 0.78f));
         }
     } else {
-        BR.layer = 0; BR.col = slate;
-        float cx = (tx0 + tx1) * 0.5f, apex = th + 7.5f;
+        /* tall tapered stone/slate spire with proper UVs */
+        BR.layer = rl; BR.col = rcol;
+        float cx = (tx0 + tx1) * 0.5f, apex = th + 10.5f;
         vec3 top = v3(cx, apex, 0);
-        vec3 c4[4] = { v3(tx0 - 0.2f, th + 0.35f, -td - 0.2f), v3(tx1 + 0.2f, th + 0.35f, -td - 0.2f), v3(tx1 + 0.2f, th + 0.35f, td + 0.2f), v3(tx0 - 0.2f, th + 0.35f, td + 0.2f) };
+        vec3 c4[4] = { v3(tx0 - 0.15f, th + 0.38f, -td - 0.15f), v3(tx1 + 0.15f, th + 0.38f, -td - 0.15f), v3(tx1 + 0.15f, th + 0.38f, td + 0.15f), v3(tx0 - 0.15f, th + 0.38f, td + 0.15f) };
         for (int k = 0; k < 4; k++) {
             vec3 a = c4[k], b = c4[(k + 1) & 3];
             vec3 n = v3_norm(v3_cross(v3_sub(b, a), v3_sub(top, a)));
-            tri_n(a, b, top, n, n, n, 0, 0, 1, 0, .5f, 1);
+            tri_n(a, b, top, n, n, n, 0, 0, 2.5f, 0, 1.25f, 5.0f);
+        }
+        /* weathervane / cross at spire apex */
+        BR.layer = 0; BR.col = v3(0.85f, 0.75f, 0.35f);
+        box(v3(cx - 0.05f, apex - 0.1f, -0.05f), v3(cx + 0.05f, apex + 1.15f, 0.05f));
+        box(v3(cx - 0.42f, apex + 0.65f, -0.05f), v3(cx + 0.42f, apex + 0.75f, 0.05f));
+    }
+
+    /* belfry louvres on south (+z) and north (-z) faces of upper tower */
+    float tcx = (tx0 + tx1) * 0.5f;
+    for (int s = -1; s <= 1; s += 2) {
+        float z = s * td;
+        lancet(tcx, 10.6f, z, s, 0.48f, 2.3f, 0);
+        BR.layer = L_PLANK; BR.col = v3(0.18f, 0.15f, 0.12f);
+        for (int lv = 0; lv < 5; lv++) {
+            float ly = 10.8f + lv * 0.36f;
+            wall_quad(tcx - 0.42f, ly, tcx + 0.42f, ly + 0.12f, z + s * 0.075f, s);
         }
     }
-    /* lancets along the nave sides, and a west door */
-    for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 3; k++) {
-        float x = nx0 + 2.2f + k * 3.2f;
-        /* side windows: rotate by drawing in x/z swapped via manual quads */
-        float z = s * (nd + 0.0f);
-        float zf = z + s * 0.03f;
-        float w = 0.38f, yb = 2.0f, hh = 2.6f, spring = yb + hh - w * 1.1f;
-        BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.06f, 0.07f, 0.10f); BR.emis = 0;
-        if (s > 0) lm_quad(v3(x - w, yb, zf), v3(x + w, yb, zf), v3(x + w, spring, zf), v3(x - w, spring, zf));
-        else lm_quad(v3(x + w, yb, zf), v3(x - w, yb, zf), v3(x - w, spring, zf), v3(x + w, spring, zf));
-        vec3 n = v3(0, 0, (float)s);
-        vec3 a = v3(x - w, spring, zf), b = v3(x + w, spring, zf), c = v3(x, yb + hh, zf);
-        if (s > 0) tri_n(a, b, c, n, n, n, 0, 0, 1, 0, .5f, 1); else tri_n(b, a, c, n, n, n, 0, 0, 1, 0, .5f, 1);
+    /* tower clock face on the road-facing (+z) side */
+    BR.layer = 0; BR.mat = M_OPAQUE;
+    BR.col = v3(0.82f, 0.72f, 0.36f); disc(v3(tcx, 7.65f, td + 0.04f), v3(0, 0, 1), 0.92f, 16);
+    BR.col = v3(0.08f, 0.11f, 0.18f); disc(v3(tcx, 7.65f, td + 0.06f), v3(0, 0, 1), 0.80f, 16);
+    BR.col = v3(0.95f, 0.84f, 0.40f);
+    wall_quad(tcx - 0.04f, 7.62f, tcx + 0.04f, 8.28f, td + 0.08f, 1);
+    wall_quad(tcx - 0.04f, 7.61f, tcx + 0.52f, 7.69f, td + 0.08f, 1);
+
+    /* lancet windows with tracery along both nave sides + chancel */
+    for (int s = -1; s <= 1; s += 2) {
+        for (int k = 0; k < 3; k++) {
+            float x = nx0 + 2.25f + k * 3.35f;
+            float em = (k == 1 && s > 0) ? 0.85f : 0.0f;
+            lancet(x, 1.95f, s * nd, s, 0.46f, 2.85f, em);
+        }
+        lancet(nx1 + 2.4f, 1.75f, s * 2.85f, s, 0.42f, 2.2f, 0.0f);
+    }
+    /* arched oak doors: tower south face and nave south porch */
+    BR.layer = L_PLANK; BR.col = v3(0.28f, 0.19f, 0.12f); BR.uvs = 1.5f;
+    wall_quad(tcx - 0.62f, 0.0f, tcx + 0.62f, 2.45f, td + 0.05f, 1);
+    BR.layer = wl; BR.col = stone; BR.uvs = 2.2f;
+    box(v3(-3.5f, -0.3f, nd), v3(-1.1f, 3.1f, nd + 2.3f));
+    gable_roof(-3.75f, -0.85f, nd + 2.55f, 4.25f, 3.05f, rl, rcol);
+    BR.layer = L_PLANK; BR.col = v3(0.26f, 0.17f, 0.11f);
+    wall_quad(-2.82f, 0.0f, -1.78f, 2.30f, nd + 2.34f, 1);
+
+    /* weathered stone headstones in the churchyard (including visible front-yard rows) */
+    BR.layer = L_STONE; BR.uvs = 1.4f;
+    int nhs = lod ? 8 : 18;
+    for (int k = 0; k < nhs; k++) {
+        uint32_t hh = ihash(q, k, 915);
+        float x, z;
+        if (k < 10) {
+            /* front churchyard between nave and road wall */
+            x = -11.2f + (k % 5) * 5.2f + ((hh & 31) - 16) * 0.06f;
+            z = nd + 3.2f + (k / 5) * 3.1f + (((hh >> 6) & 31) - 16) * 0.04f;
+            if (fabsf(x + 2.3f) < 1.8f) x += 2.6f;   /* keep path to porch clear */
+        } else {
+            x = -11.0f + (hh & 255) / 255.f * 22.0f;
+            z = -10.5f + ((hh >> 8) & 255) / 255.f * 5.5f;
+        }
+        float sh = 0.62f + ((hh >> 12) & 31) / 31.f * 0.24f;
+        BR.col = v3(sh, sh * 0.98f, sh * 0.92f);
+        float hw = 0.30f + ((hh >> 18) & 3) * 0.05f, ht = 0.85f + ((hh >> 20) & 3) * 0.16f;
+        box(v3(x - hw, -0.2f, z - 0.09f), v3(x + hw, ht, z + 0.09f));
+    }
+    /* ancient churchyard yew: gnarled bark trunk + dark layered foliage blobs */
+    {
+        float yx = 9.2f, yz = 8.4f;
+        BR.layer = L_BARK; BR.col = v3(0.52f, 0.38f, 0.28f); BR.uvs = 1.6f;
+        tube(v3(yx, -0.3f, yz), v3(yx, 2.5f, yz), 0.44f, 0.30f, 7, 1);
+        BR.layer = L_HEDGE; BR.mat = M_FOLIAGE; BR.col = v3(0.38f, 0.56f, 0.34f);
+        blob(v3(yx, 3.3f, yz), 2.5f, 1.8f, 2.4f, 5, 8, 0.16f, q % 97);
+        blob(v3(yx - 0.8f, 4.6f, yz + 0.4f), 1.9f, 1.6f, 1.9f, 4, 7, 0.15f, (q + 19) % 97);
+        blob(v3(yx + 0.7f, 5.4f, yz - 0.3f), 1.5f, 1.5f, 1.5f, 4, 7, 0.15f, (q + 41) % 97);
         BR.mat = M_OPAQUE;
     }
-    lancet((tx0 + tx1) * 0.5f, 9.6f, td, 1, 0.32f, 1.8f, 0);
-    BR.layer = 0; BR.col = v3(0.30f, 0.22f, 0.14f); BR.mat = M_OPAQUE;
-    wall_quad(tx0 + 1.5f, 0.0f, tx0 + 2.7f, 2.6f, td + 0.04f, 1);
-    /* porch on the south side facing the road */
-    BR.layer = 0; BR.col = stone;
-    box(v3(-3.4f, -0.3f, nd), v3(-1.2f, 3.0f, nd + 2.2f));
-    gable_roof(-3.6f, -1.0f, nd + 2.4f, 4.0f, 3.0f, 0, slate);
-    BR.layer = 0; BR.col = v3(0.28f, 0.20f, 0.13f);
-    wall_quad(-2.75f, 0.0f, -1.85f, 2.2f, nd + 2.22f, 1);
-    /* headstones */
-    BR.layer = 0; BR.col = v3(0.70f, 0.70f, 0.66f);
-    for (int k = 0; k < (lod ? 6 : 14); k++) {
-        uint32_t hh = ihash(q, k, 915);
-        float x = -11.0f + (hh & 255) / 255.f * 22.0f, z = -10.5f + ((hh >> 8) & 255) / 255.f * 8.0f;
-        if (x > tx0 - 1 && x < nx1 + 5.5f && z > -nd - 1.2f && z < nd + 3.0f) z = -nd - 2.0f - ((hh >> 16) & 3);
-        float hw = 0.28f + ((hh >> 18) & 3) * 0.04f, ht = 0.7f + ((hh >> 20) & 3) * 0.12f;
-        box(v3(x - hw, -0.2f, z - 0.07f), v3(x + hw, ht, z + 0.07f));
-    }
-    /* yew */
-    if (!lod || 1) {
-        float yx = 9.2f, yz = 8.2f;
-        BR.layer = 0; BR.col = v3(0.45f, 0.32f, 0.22f);
-        tube(v3(yx, -0.3f, yz), v3(yx, 2.4f, yz), 0.38f, 0.28f, 6, 1);
-        BR.layer = 0; BR.col = v3(0.07f, 0.16f, 0.07f);
-        tube(v3(yx, 1.3f, yz), v3(yx, 4.2f, yz), 2.5f, 2.1f, 8, 1);
-        tube(v3(yx, 4.0f, yz), v3(yx, 7.2f, yz), 2.2f, 0.3f, 8, 1);
-    }
     br_reset();
-    (void)q;
 }
 
-static const char *PUB_NAMES[] = { "THE RED LION", "THE PLOUGH", "THE CROWN", "THE WHITE HART", "THE BELL", "THE SWAN", "THE ROYAL OAK", "THE GREEN MAN", "THE FOX AND HOUNDS", "THE GEORGE" };
-static void bench(float x, float z) {
-    BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.42f, 0.30f, 0.18f);
-    box(v3(x - 0.8f, 0.42f, z - 0.22f), v3(x + 0.8f, 0.50f, z + 0.22f));
-    box(v3(x - 0.8f, 0.50f, z - 0.26f), v3(x + 0.8f, 0.92f, z - 0.18f));
-    BR.col = v3(0.15f, 0.15f, 0.15f);
-    box(v3(x - 0.72f, 0, z - 0.18f), v3(x - 0.64f, 0.42f, z + 0.18f));
-    box(v3(x + 0.64f, 0, z - 0.18f), v3(x + 0.72f, 0.42f, z + 0.18f));
+static const char *PUB_LINE1[] = { "THE RED", "THE", "THE", "THE WHITE", "THE", "THE", "THE ROYAL", "THE GREEN", "FOX AND", "THE" };
+static const char *PUB_LINE2[] = { "LION", "PLOUGH", "CROWN", "HART", "BELL", "SWAN", "OAK", "MAN", "HOUNDS", "GEORGE" };
+
+static void picnic_bench(float x, float z) {
+    BR.layer = L_PLANK; BR.mat = M_OPAQUE; BR.uvs = 1.6f; BR.col = v3(0.62f, 0.46f, 0.30f);
+    /* tabletop */
+    box(v3(x - 0.95f, 0.72f, z - 0.42f), v3(x + 0.95f, 0.80f, z + 0.42f));
+    /* two attached seats */
+    box(v3(x - 0.95f, 0.42f, z - 0.88f), v3(x + 0.95f, 0.49f, z - 0.56f));
+    box(v3(x - 0.95f, 0.42f, z + 0.56f), v3(x + 0.95f, 0.49f, z + 0.88f));
+    /* sturdy timber legs and crossbars */
+    BR.col = v3(0.46f, 0.34f, 0.22f);
+    for (int s = -1; s <= 1; s += 2) {
+        float lx = x + s * 0.72f;
+        box(v3(lx - 0.06f, 0.0f, z - 0.78f), v3(lx + 0.06f, 0.42f, z + 0.78f));
+        box(v3(lx - 0.06f, 0.0f, z - 0.34f), v3(lx + 0.06f, 0.72f, z - 0.24f));
+        box(v3(lx - 0.06f, 0.0f, z + 0.24f), v3(lx + 0.06f, 0.72f, z + 0.34f));
+    }
 }
+static void hanging_basket(float x, float y, float z) {
+    BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.14f, 0.14f, 0.14f);
+    box(v3(x - 0.03f, y + 0.28f, z - 0.35f), v3(x + 0.03f, y + 0.34f, z + 0.08f));
+    tube(v3(x, y + 0.06f, z), v3(x, y + 0.30f, z), 0.02f, 0.02f, 4, 1);
+    BR.layer = L_HEDGE; BR.mat = M_FOLIAGE; BR.col = v3(0.65f, 0.85f, 0.55f);
+    blob(v3(x, y, z), 0.26f, 0.20f, 0.26f, 3, 6, 0.14f, (uint32_t)(x * 13 + y * 7));
+    BR.mat = M_OPAQUE; BR.layer = 0;
+    BR.col = v3(0.88f, 0.18f, 0.24f);
+    box(v3(x - 0.18f, y - 0.04f, z + 0.16f), v3(x - 0.04f, y + 0.10f, z + 0.28f));
+    BR.col = v3(0.95f, 0.78f, 0.22f);
+    box(v3(x + 0.05f, y - 0.02f, z + 0.16f), v3(x + 0.18f, y + 0.10f, z + 0.28f));
+}
+
 static void pub(const landmark *L, int lod) {
     uint32_t q = L->h;
     br_place((float)(L->x - CX0), L->y, (float)(L->z - CZ0), L->yaw, 1);
     BR.uvs = 2.4f; BR.mat = M_OPAQUE; BR.emis = 0;
-    float W = 7.2f, D = 4.4f, E = 5.6f, rh = 2.6f;
+    float W = 7.4f, D = 4.5f, E = 5.6f, rh = 2.8f;
     int render = (q >> 5) & 1;
-    vec3 wc = render ? v3(0.94f, 0.90f, 0.80f) : v3(0.96f, 0.90f, 0.80f);
-    BR.layer = 0; BR.col = render ? v3(0.93f, 0.88f, 0.76f) : v3(0.62f, 0.32f, 0.24f);
-    box_skip(v3(-W, -1.4f, -D), v3(W, E, D), 0);
-    gable_end(-W, D, E, E + rh, -1, BR.layer, wc);
-    gable_end(W, D, E, E + rh, 1, BR.layer, wc);
-    gable_roof(-W - 0.35f, W + 0.35f, D + 0.4f, E + rh, E - 0.2f, 0, v3(0.28f, 0.30f, 0.34f));
-    BR.layer = 0; BR.col = v3(0.9f, 0.85f, 0.8f);
-    box(v3(W - 1.6f, E + rh - 0.6f, -0.4f), v3(W - 0.8f, E + rh + 1.1f, 0.4f));
-    /* windows and door, warm at night */
+    int thatch = ((q >> 6) % 3) == 0;
+    int wl = render ? L_RENDER : L_BRICK;
+    vec3 wc = render ? v3(0.95f, 0.92f, 0.84f) : v3(0.94f, 0.86f, 0.80f);
+    int rl = thatch ? L_THATCH : L_SLATE;
+    vec3 rcol = thatch ? v3(0.90f, 0.85f, 0.74f) : v3(0.46f, 0.50f, 0.56f);
+
+    /* main walls + stone plinth + dark timber fascia band */
+    BR.layer = wl; BR.col = wc;
+    box_skip(v3(-W, -1.4f, -D), v3(W, E, D), 8);
+    BR.layer = L_DRYSTONE; BR.col = v3(0.55f, 0.53f, 0.48f);
+    box_skip(v3(-W - 0.06f, -1.4f, -D - 0.06f), v3(W + 0.06f, 0.42f, D + 0.06f), 8);
+    if (render) {
+        /* dark timber eaves & mid-floor beams on whitewashed pubs */
+        BR.layer = L_PLANK; BR.col = v3(0.22f, 0.16f, 0.11f);
+        box(v3(-W - 0.05f, 2.72f, D - 0.04f), v3(W + 0.05f, 2.90f, D + 0.06f));
+        box(v3(-W - 0.05f, E - 0.18f, D - 0.04f), v3(W + 0.05f, E, D + 0.06f));
+    }
+    gable_end(-W, D, E, E + rh, -1, wl, wc);
+    gable_end(W, D, E, E + rh, 1, wl, wc);
+    gable_roof(-W - 0.42f, W + 0.42f, D + 0.48f, E + rh, E - 0.22f, rl, rcol);
+
+    /* two brick chimneys with terracotta chimney pots */
+    for (int s = -1; s <= 1; s += 2) {
+        float cx = s * (W - 1.15f);
+        BR.layer = L_BRICK; BR.col = v3(0.88f, 0.78f, 0.72f); BR.uvs = 2.0f;
+        box(v3(cx - 0.48f, E + rh - 0.9f, -0.42f), v3(cx + 0.48f, E + rh + 1.25f, 0.42f));
+        BR.layer = L_ROOF; BR.col = v3(0.82f, 0.50f, 0.36f);
+        tube(v3(cx - 0.18f, E + rh + 1.25f, 0), v3(cx - 0.18f, E + rh + 1.62f, 0), 0.11f, 0.09f, 6, 1);
+        tube(v3(cx + 0.18f, E + rh + 1.25f, 0), v3(cx + 0.18f, E + rh + 1.62f, 0), 0.11f, 0.09f, 6, 1);
+    }
+
+    /* small-paned windows (warm glow at night) and recessed pub door with canopy */
     for (int fl = 0; fl < 2; fl++) for (int k = 0; k < 4; k++) {
-        float x = -W + 2 * W * (k + 0.5f) / 4.f, y = fl ? 4.0f : 1.55f;
+        float x = -W + 2 * W * (k + 0.5f) / 4.f, y = fl ? 4.10f : 1.55f;
         int door = fl == 0 && k == 1;
-        float ww = door ? 0.55f : 0.62f, hh = door ? 1.1f : 0.75f; if (door) y = 1.1f;
-        BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.95f, 0.95f, 0.92f);
-        wall_quad(x - ww - 0.1f, y - hh - 0.1f, x + ww + 0.1f, y + hh + 0.1f, D + 0.03f, 1);
-        if (door) { BR.col = v3(0.18f, 0.28f, 0.20f); wall_quad(x - ww, y - hh, x + ww, y + hh, D + 0.05f, 1); }
-        else {
+        float ww = door ? 0.58f : 0.66f, hh = door ? 1.12f : 0.74f; if (door) y = 1.12f;
+        BR.layer = L_PLANK; BR.mat = M_OPAQUE; BR.col = v3(0.95f, 0.94f, 0.90f);
+        wall_quad(x - ww - 0.10f, y - hh - 0.10f, x + ww + 0.10f, y + hh + 0.10f, D + 0.03f, 1);
+        if (door) {
+            BR.col = ((q >> 8) & 1) ? v3(0.14f, 0.28f, 0.18f) : v3(0.42f, 0.12f, 0.12f);
+            wall_quad(x - ww, y - hh, x + ww, y + hh, D + 0.055f, 1);
+            /* pitched porch canopy + warm lantern */
+            BR.layer = L_SLATE; BR.col = v3(0.44f, 0.48f, 0.54f);
+            box(v3(x - ww - 0.35f, y + hh + 0.08f, D), v3(x + ww + 0.35f, y + hh + 0.24f, D + 0.85f));
+            BR.layer = 0; BR.mat = M_WINDOW; BR.col = v3(0.95f, 0.82f, 0.48f); BR.emis = 1.0f;
+            box(v3(x + ww + 0.18f, y + hh - 0.28f, D + 0.04f), v3(x + ww + 0.36f, y + hh - 0.02f, D + 0.22f));
+            BR.emis = 0; BR.mat = M_OPAQUE;
+        } else {
             BR.mat = M_WINDOW; BR.layer = 0; BR.col = v3(0.05f, 0.06f, 0.07f); BR.emis = 1.0f;
             wall_quad(x - ww, y - hh, x + ww, y + hh, D + 0.055f, 1);
             BR.emis = 0; BR.mat = M_OPAQUE;
+            /* small-pane glazing bars (2x2 mullions/transoms) */
+            BR.layer = L_PLANK; BR.col = v3(0.94f, 0.93f, 0.88f);
+            wall_quad(x - 0.03f, y - hh, x + 0.03f, y + hh, D + 0.072f, 1);
+            wall_quad(x - ww * 0.5f - 0.02f, y - hh, x - ww * 0.5f + 0.02f, y + hh, D + 0.072f, 1);
+            wall_quad(x + ww * 0.5f - 0.02f, y - hh, x + ww * 0.5f + 0.02f, y + hh, D + 0.072f, 1);
+            wall_quad(x - ww, y - 0.03f, x + ww, y + 0.03f, D + 0.072f, 1);
+            /* stone sill and lintel */
+            BR.layer = L_STONE; BR.col = v3(0.78f, 0.75f, 0.68f);
+            box(v3(x - ww - 0.14f, y - hh - 0.15f, D - 0.02f), v3(x + ww + 0.14f, y - hh - 0.04f, D + 0.14f));
+            box(v3(x - ww - 0.14f, y + hh + 0.04f, D - 0.02f), v3(x + ww + 0.14f, y + hh + 0.16f, D + 0.14f));
         }
     }
-    /* hanging sign on a bracket at the front corner */
-    BR.layer = 0; BR.col = v3(0.20f, 0.16f, 0.12f);
-    box(v3(-W - 0.1f, 3.7f, D + 0.1f), v3(-W + 0.1f, 4.6f, D + 0.15f));
-    box(v3(-W - 0.05f, 4.45f, D + 0.1f), v3(-W + 0.05f, 4.55f, D + 1.7f));
-    const char *name = PUB_NAMES[(q >> 9) % (sizeof PUB_NAMES / sizeof *PUB_NAMES)];
-    float sw = strlen(name) * 0.22f + 0.45f;
-    BR.col = v3(0.12f, 0.10f, 0.08f);
-    box(v3(-W - sw * 0.5f - 0.06f, 2.85f, D + 1.25f), v3(-W + sw * 0.5f + 0.06f, 4.45f, D + 1.33f));
-    BR.col = v3(0.10f, 0.22f, 0.14f);
-    box(v3(-W - sw * 0.5f, 2.94f, D + 1.33f), v3(-W + sw * 0.5f, 4.36f, D + 1.36f));
-    sign_text(name, -W, 3.68f, D + 1.375f, 1, 0.105f, v3(0.98f, 0.90f, 0.55f));
-    /* back of the board */
-    BR.layer = 0; BR.col = v3(0.10f, 0.22f, 0.14f);
-    wall_quad(-W - sw * 0.5f, 2.94f, -W + sw * 0.5f, 4.36f, D + 1.24f, -1);
-    bench(-3.2f, D + 2.0f); bench(3.4f, D + 2.0f);
-    /* small gravel car park to the side */
-    BR.layer = 0; BR.col = v3(0.85f, 0.82f, 0.74f); BR.mat = M_OPAQUE;
-    lm_quad(v3(W + 0.6f, 0.03f, -D - 1.0f), v3(W + 9.0f, 0.03f, -D - 1.0f), v3(W + 9.0f, 0.03f, D + 3.5f), v3(W + 0.6f, 0.03f, D + 3.5f));
+
+    /* hanging baskets along the front wall */
+    if (!lod) {
+        hanging_basket(-W + 0.7f, 2.55f, D + 0.34f);
+        hanging_basket(0.0f, 2.55f, D + 0.34f);
+        hanging_basket(W - 0.7f, 2.55f, D + 0.34f);
+    }
+
+    /* readable two-line hanging pub sign on a stout post at road height (front-left) */
+    int ni = (q >> 9) % (sizeof PUB_LINE1 / sizeof *PUB_LINE1);
+    const char *l1 = PUB_LINE1[ni], *l2 = PUB_LINE2[ni];
+    int maxlen = (int)strlen(l1); if ((int)strlen(l2) > maxlen) maxlen = (int)strlen(l2);
+    float sx = -W - 1.2f, sz = D + 3.2f;
+    float bw = fmaxf(1.8f, maxlen * 6 * 0.068f + 0.36f);
+    float bh = 1.48f, by0 = 2.35f, by1 = by0 + bh;
+    /* stout timber post + cross-arm */
+    BR.layer = L_PLANK; BR.col = v3(0.22f, 0.16f, 0.11f);
+    box(v3(sx - bw * 0.5f - 0.30f, -0.4f, sz - 0.11f), v3(sx - bw * 0.5f - 0.08f, by1 + 0.42f, sz + 0.11f));
+    box(v3(sx - bw * 0.5f - 0.12f, by1 + 0.16f, sz - 0.06f), v3(sx + bw * 0.5f + 0.15f, by1 + 0.30f, sz + 0.06f));
+    /* hanging board: gold frame + dark racing-green/burgundy face, text on BOTH sides */
+    BR.layer = 0; BR.col = v3(0.82f, 0.70f, 0.34f);
+    box(v3(sx - bw * 0.5f - 0.06f, by0 - 0.06f, sz - 0.06f), v3(sx + bw * 0.5f + 0.06f, by1 + 0.06f, sz + 0.06f));
+    vec3 boardc = ((q >> 8) & 1) ? v3(0.08f, 0.22f, 0.14f) : v3(0.32f, 0.09f, 0.10f);
+    BR.col = boardc;
+    box(v3(sx - bw * 0.5f, by0, sz - 0.075f), v3(sx + bw * 0.5f, by1, sz + 0.075f));
+    sign_text(l1, sx, by0 + bh * 0.70f, sz + 0.09f,  1, 0.068f, v3(0.98f, 0.90f, 0.56f));
+    sign_text(l2, sx, by0 + bh * 0.28f, sz + 0.09f,  1, 0.074f, v3(0.98f, 0.90f, 0.56f));
+    sign_text(l1, sx, by0 + bh * 0.70f, sz - 0.09f, -1, 0.068f, v3(0.98f, 0.90f, 0.56f));
+    sign_text(l2, sx, by0 + bh * 0.28f, sz - 0.09f, -1, 0.074f, v3(0.98f, 0.90f, 0.56f));
+
+    /* front terrace + picnic benches */
+    BR.layer = L_GRAVEL; BR.col = v3(0.86f, 0.82f, 0.74f); BR.uvs = 2.5f;
+    quad_uv(v3(-W - 0.5f, 0.03f, D + 0.05f), v3(W + 0.5f, 0.03f, D + 0.05f), v3(W + 0.5f, 0.03f, D + 3.8f), v3(-W - 0.5f, 0.03f, D + 3.8f), 0, 0, 6, 1.5f);
+    picnic_bench(-3.8f, D + 2.2f);
+    picnic_bench(0.5f, D + 2.2f);
+    picnic_bench(4.6f, D + 2.2f);
+
+    /* gravel car park to the side with low stone border */
+    BR.layer = L_GRAVEL; BR.col = v3(0.82f, 0.79f, 0.72f); BR.uvs = 2.5f;
+    quad_uv(v3(W + 0.6f, 0.03f, -D - 1.0f), v3(W + 9.5f, 0.03f, -D - 1.0f), v3(W + 9.5f, 0.03f, D + 3.8f), v3(W + 0.6f, 0.03f, D + 3.8f), 0, 0, 3.6f, 4.0f);
+    BR.layer = L_DRYSTONE; BR.col = v3(0.70f, 0.68f, 0.62f); BR.uvs = 1.8f;
+    box(v3(W + 9.3f, -0.3f, -D - 1.0f), v3(W + 9.75f, 0.75f, D + 3.8f));
+    box(v3(W + 0.6f, -0.3f, -D - 1.35f), v3(W + 9.75f, 0.75f, -D - 0.90f));
     br_reset();
     (void)lod;
 }
-
 static void build_chunk(chunk *c) {
     CX0 = c->cx * CHUNK; CZ0 = c->cz * CHUNK;
     double x0 = CX0, z0 = CZ0, x1 = x0 + CHUNK, z1 = z0 + CHUNK;
@@ -1501,7 +1693,7 @@ static void build_chunk(chunk *c) {
         for (int k = 0; k < nlm; k++) if (in_chunk(lm[k].x, lm[k].z)) {
             int dup = 0; for (int o = 0; o < k; o++) if (lm[o].x == lm[k].x && lm[o].z == lm[k].z) dup = 1;
             if (dup) continue;
-            if (getenv("SH_LMDBG")) fprintf(stderr, "landmark kind %d at %.0f,%.0f yaw %.2f\n", lm[k].kind, lm[k].x, lm[k].z, lm[k].yaw);
+            if (getenv("SH_LMDBG")) fprintf(stderr, "landmark kind %d at %.1f %.1f %.1f yaw %.2f\n", lm[k].kind, lm[k].x, lm[k].y, lm[k].z, lm[k].yaw);
             if (lm[k].kind <= 1) church(&lm[k], lod); else pub(&lm[k], lod);
         }
         /* trees in this chunk, including those overlapping a landmark whose origin is in a neighbour */
