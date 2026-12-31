@@ -115,10 +115,11 @@ static void draw_vehicle(const vdraw *d, int prog, int part) {
         float ph = fmodf(d->wiper, 1.0f), sw = 0.5f - 0.5f * cosf(ph * TAU);
         vec3 nrm = v3_norm(v3(0, 0.78f, 0.62f)), upg = v3_norm(v3(0, 0.62f, -0.78f));
         for (int k = 0; k < 2; k++) {
-            float a = 0.12f + sw * 1.45f;
+            /* parked low along the base of the windscreen; sweep stays in the lower third */
+            float a = 0.04f + sw * 0.55f;
             vec3 dir = v3_add(v3_scale(v3(-1, 0, 0), cosf(a)), v3_scale(upg, sinf(a)));
             vec3 X = dir, Y = nrm, Z = v3_cross(X, Y);
-            mat4 W = m4_from_basis(X, Y, Z, v3(k ? 0.12f : 0.82f, 1.15f, 1.26f));
+            mat4 W = m4_from_basis(X, Y, Z, v3(k ? 0.05f : 0.72f, 1.02f, 1.42f));
             set_model(prog, m4_mul(d->M, W));
             draw_mesh(R.vaoVeh[d->type][4], R.nveh[d->type][4]);
         }

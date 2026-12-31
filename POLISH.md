@@ -77,3 +77,37 @@ Verified commit `a2cdcb8` on the real display (`1920x1080@60Hz`, `1280x720` nati
 - Night headlights (`s5`): `shots/polish/compare/cmp_s5_night.png`
 - Misty dawn lake (`s7`): `shots/polish/compare/cmp_s7_lake.png`
 - 9-scene Pi 5 V3D contact sheet: `shots/polish/after/contact-sheet.png`
+
+## Overnight continuation after 23:46 interruption (uncommitted)
+
+State on resume (23:46 UK):
+- Local `main` is `06e0cb4`, matching `origin/main`. Uncommitted polish work from before the interruption is still in the working tree.
+- Pi active console is `tty1`. Only `cage` is running. No `shire` process is left on tty7.
+- Installed `~/shire` is not a git checkout. SHA-256 of its tracked files matches `06e0cb4`. `~/mgs-shire` differs and is not the installed copy.
+
+Findings:
+- Cockpit giant diagonal stick is an interior A-pillar that passed close to the eye when the camera sat at z=0.14. Moving the eye back to z=-0.28 and placing the pillars further forward removed the giant stick.
+- The oversized green panel and floating black bar were the centre screen and its portrait map decorations, which overflowed the landscape screen.
+- Wipers are now thin and parked low at the base of the screen.
+- Current cockpit shows a dark dashboard, a landscape centre screen, the steering-wheel rim, both A-pillars, a rear-view mirror, and a panoramic tint at the top. The mirror is still a pale slab, and the dashboard is still flat.
+- Model X side profile is longer and lower at the nose than `06e0cb4`, but the nose is still blunt, the roof edge has a pink highlight, and a pale patch remains on the side glass.
+- Scene 2 side view shows the car sitting on the bridge crest on its wheels.
+- Scene 8 right hedge is still a tall wall, and the grass bank is a flat green wedge.
+
+### 00:12 UK checkpoint
+- Resume checks: local main and origin/main are `06e0cb4`. Pi active console `tty1`, only `cage` running, no `shire` process. Installed `~/shire` SHA-256 matches all 67 tracked files of `06e0cb4`.
+- White circular object on the side glass was the wing-mirror housing, drawn as glossy paint so the clear-coat highlight washed it out. Housing is now matte body-coloured red. The pale circle is gone in the side view.
+- Model X nose: bonnet kept higher and flatter forward of the front axle, nose tip raised and rounded instead of dropping to a blunt low point. Side profile is longer and lower at the nose than the resume state, still a little blunt at the very tip.
+- Cockpit: the thick diagonal on the right was the passenger A-pillar (coloured to confirm), not a wiper. Both interior A-pillars are slimmer and moved further outboard. Wipers remain thin and low.
+- Still open: pale smear on the rear-quarter glass, scene 8 right hedge still reads as a tall wall, grass bank is a flat bright wedge, trees still clumpy, nothing shipped since `06e0cb4`.
+
+### 00:22 UK — iteration ready to ship
+- Nose profile lengthened: bonnet stays higher forward of the front axle and the tip rounds rather than dropping to a blunt low point.
+- Wing-mirror housing changed from glossy paint to matte body colour, removing the white circle.
+- Exterior glass alpha raised to 0.992. The pale vertical streak on the rear side glass was the interior showing through; it is now faint.
+- Paint roughness raised (0.16 to 0.30) and specular reduced, softening the blotchy rear-quarter highlights. Some pale pink highlights remain.
+- Cockpit A-pillars slimmed and moved outboard.
+- Tree leaf cards increased in count and size; canopies are leafier at the silhouette but still dense.
+- Hedge base heights raised toward 1.2–2.2 m. Scene 8 right hedge still reads as a close tall wall, and the grass bank is still a flat green wedge.
+- Scene 2: car follows the bridge slope and both visible wheels sit on the deck.
+- Pi verification of this uncommitted tree in `~/shire-polish-test`: 4107 frames in 137.5 s (29.9 fps), 0 GL errors, 4103 flips over 8223 vblanks (0 busy retries, 0 dropped). Returned to tty1, cage untouched. Scene scale varied down to about 0.66 during the drive.

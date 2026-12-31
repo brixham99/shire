@@ -140,6 +140,44 @@ static void hedge_cap(const vec3 *R, const vec3 *N, const float *Varc, int NS, v
         vert(tipBot, dir, u + du * 1.5f, 0.0f, cBot); vert(tip, tipN, u + du * 2, 0.5f, cBot); vert(mid[NS - 1], midN[NS - 1], u + du, 0.0f, cBot);
     }
 }
+static void hedge_bank(const vec3 *P, int n, uint32_t seed) {
+    /* grassy bank / verge swelling up to the hedge foot */
+    if (n < 2) return;
+    int sl = BR.layer, sm = BR.mat; vec3 sc = BR.col;
+    BR.layer = L_GRASS; BR.mat = M_OPAQUE;
+    for (int side = -1; side <= 1; side += 2) {
+        vec3 prev[4]; int have = 0;
+        for (int i = 0; i < n; i++) {
+            vec3 a = P[i > 0 ? i - 1 : 0], b = P[i < n - 1 ? i + 1 : n - 1];
+            float tx = b.x - a.x, tz = b.z - a.z, tl = sqrtf(tx * tx + tz * tz) + 1e-6f; tx /= tl; tz /= tl;
+            vec3 sd = v3(-tz * side, 0, tx * side);
+            double gx = P[i].x + CX0, gz = P[i].z + CZ0;
+            float lump = 0.75f + 0.5f * (float)vnd(gx / 4.5, gz / 4.5, 331 + seed % 17);
+            float h = 0.34f * lump, w = 1.55f * (0.85f + 0.3f * lump);
+            vec3 q[4];
+            q[0] = v3_add(P[i], v3_add(v3_scale(sd, 0.55f), v3(0, h, 0)));
+            q[1] = v3_add(P[i], v3_add(v3_scale(sd, 0.55f + w * 0.45f), v3(0, h * 0.72f, 0)));
+            q[2] = v3_add(P[i], v3_add(v3_scale(sd, 0.55f + w), v3(0, 0.02f, 0)));
+            q[3] = v3_add(P[i], v3_add(v3_scale(sd, 0.20f), v3(0, -0.05f, 0)));
+            if (have) {
+                for (int k = 0; k < 3; k++) {
+                    float shade = k == 0 ? 0.95f : k == 1 ? 0.82f : 0.62f;
+                    float vg = 0.82f + 0.36f * (float)vnd(gx / 1.7, gz / 1.7, 340);
+                    BR.col = v3(0.22f * shade * vg, 0.30f * shade * vg, 0.10f * shade * vg);
+                    vec3 nrm = v3_norm(v3(sd.x * 0.6f, 0.8f, sd.z * 0.6f));
+                    vec3 A = prev[k], B = prev[k + 1], C = q[k + 1], D = q[k];
+                    if (side > 0) {
+                        tri_n(A, B, C, nrm, nrm, nrm, 0, 0, 1, 0, 1, 1); tri_n(A, C, D, nrm, nrm, nrm, 0, 0, 1, 1, 0, 1);
+                    } else {
+                        tri_n(A, C, B, nrm, nrm, nrm, 0, 0, 1, 1, 1, 0); tri_n(A, D, C, nrm, nrm, nrm, 0, 0, 0, 1, 1, 1);
+                    }
+                }
+            }
+            memcpy(prev, q, sizeof q); have = 1;
+        }
+    }
+    BR.layer = sl; BR.mat = sm; BR.col = sc;
+}
 static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t seed, int lod, int cards) {
     (void)c; (void)cards;
     if (n < 2) return;
@@ -157,8 +195,9 @@ static void hedge_run(chunk *c, const vec3 *P, int n, float H, float W, uint32_t
         float runH = 0.84f + 0.34f * ((ihash(seed, 19, 307) & 255) / 255.f);
         float lump = (float)vnd(gx / 2.9, gz / 2.9, seed % 89 + 300);
         float bush = (float)vnd(gx / 8.5, gz / 8.5, 301);
-        float crown = fmaxf(0.0f, (float)vnd(gx / 4.2, gz / 4.2, 309) - 0.55f) * 0.65f;
-        float hh = H * runH * (0.82f + 0.32f * bush + crown);
+        float crown = fmaxf(0.0f, (float)vnd(gx / 2.6, gz / 2.6, 309) - 0.42f) * 1.15f;
+        float hh = H * runH * (0.78f + 0.28f * bush + crown);
+        if (hh > 2.55f) hh = 2.55f;
         float ww = W * (0.84f + 0.34f * lump + crown * 0.35f);
         float end_scale = (i == 0 || i == n - 1) ? 0.88f : 1.0f;
         hh *= end_scale; ww *= end_scale;
@@ -585,7 +624,7 @@ typedef struct { vec3 *p; int n, cap; } prun;
 static void prun_add(prun *r, vec3 p) { if (r->n == r->cap) { r->cap = r->cap ? r->cap * 2 : 64; r->p = realloc(r->p, sizeof(vec3) * r->cap); } r->p[r->n++] = p; }
 static void emit_run(chunk *c, prun *r, int kind, float H, uint32_t seed, int lod) {
     if (r->n >= 2) {
-        if (kind == B_HEDGE) { BR.layer = L_HEDGE; BR.mat = M_HEDGE; hedge_run(c, r->p, r->n, H, 0.95f, seed, lod, !lod); }
+        if (kind == B_HEDGE) { BR.layer = L_HEDGE; BR.mat = M_HEDGE; hedge_run(c, r->p, r->n, H, 0.95f, seed, lod, !lod); hedge_bank(r->p, r->n, seed); }
         else if (kind == B_WALL) wall_run(r->p, r->n, 1.25f, lod, seed, 0.38f, 0.24f);
         else if (kind == B_LOWWALL) wall_run(r->p, r->n, 0.85f, lod, seed, 0.3f, 0.22f);
         else if (kind == B_FENCE) fence_run(r->p, r->n, lod);
@@ -778,7 +817,13 @@ static void build_chunk(chunk *c) {
                 /* field gates */
                 int sg = (int)(s / 95.0f); uint32_t gh = ihash(e->i * 4 + e->dir * 2 + (side > 0), e->j * 977 + sg, 125);
                 float gs = sg * 95.0f + 20 + (gh & 63);
-                int gate = (gh >> 8 & 3) == 0 && (kind == B_HEDGE || kind == B_WALL) && fabsf(s - gs) < 2.2f;
+                int gate = (gh >> 8 & 3) == 0 && (kind == B_HEDGE || kind == B_WALL) && fabsf(s - gs) < 2.4f;
+                /* occasional gaps with a view across the field, more often on two-way roads */
+                int gapseg = (int)(s / 38.0f);
+                uint32_t gph = ihash(e->i * 8 + e->dir * 2 + (side > 0), e->j * 131 + gapseg, 128);
+                float gapw = e->type == 1 ? 4.5f : 7.5f;
+                int gap = kind == B_HEDGE && (gph & 7) < (e->type == 1 ? 4 : 6) && fmodf(s, 32.0f) < gapw;
+                if (gap) kind = B_NONE;
                 if (gate) {
                     if (fabsf(s - gs) < step * 0.5f + 0.01f && in_chunk(px, pz)) {
                         float gy = ground_h(&H, px, pz, 0);
@@ -800,7 +845,7 @@ static void build_chunk(chunk *c) {
                 /* hedgerow trees, decided on the 4 m lattice */
                 if (kind == B_HEDGE && fmodf(s, 4.0f) < 0.01f && in_chunk(px, pz)) {
                     uint32_t th = ihash(e->i * 8 + e->dir * 2 + (side > 0), e->j * 4096 + (int)(s / 4), 127);
-                    if ((th & 1023) < 34) tree_add(c, px + tz * side * 0.3, p.y, pz - tx * side * 0.3, 0.8f + ((th >> 10) & 255) / 255.f * 0.45f, ((th >> 18) & 3) == 0 ? T_ASH : ((th >> 18) & 7) == 1 ? T_THORN : ((th >> 20) & 1) ? T_OAK2 : T_OAK, th);
+                    if ((th & 1023) < 78) tree_add(c, px + tz * side * 0.3, p.y, pz - tx * side * 0.3, 0.8f + ((th >> 10) & 255) / 255.f * 0.45f, ((th >> 18) & 3) == 0 ? T_ASH : ((th >> 18) & 7) == 1 ? T_THORN : ((th >> 20) & 1) ? T_OAK2 : T_OAK, th);
                 }
                 prev_kind = kind; prev_p = p; prev_own = own; (void)prev_own; (void)gate_s;
             }

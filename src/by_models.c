@@ -12,7 +12,7 @@ static void canopy_cards(vec3 c, float rx, float ry, float rz, int n, int tile, 
         float u = (h & 1023) / 1023.f * TAU, v = acosf(1 - 2 * ((h >> 10) & 1023) / 1023.f);
         vec3 d = v3(sinf(v) * cosf(u), cosf(v), sinf(v) * sinf(u));
         if (d.y < -0.6f) d.y = -0.6f;
-        vec3 p = v3(c.x + d.x * rx * 0.92f, c.y + d.y * ry * 0.92f, c.z + d.z * rz * 0.92f);
+        vec3 p = v3(c.x + d.x * rx * 1.12f, c.y + d.y * ry * 1.12f, c.z + d.z * rz * 1.12f);
         float s = size * (0.8f + ((h >> 20) & 255) / 255.f * 0.5f);
         vec3 up = v3_scale(v3_norm(v3_add(d, v3(0, 0.9f, 0))), s);
         vec3 sd = v3_scale(v3_norm(v3_cross(d, v3(0.3f, 1, 0.2f))), s);
@@ -29,12 +29,12 @@ static void build_tree(int type) {
      * an upright oval (ash), a low weeping mound (willow) or a small tangled bush-tree (hawthorn). */
     struct { float trunk_h, trunk_r, cy, rx, ry, clump; int clumps; vec3 leaf, bark; int tile; float droop; } P;
     switch (type) {
-    case T_OAK:   P = (typeof(P)){ 2.6f, 0.62f, 7.6f, 6.4f, 4.2f, 2.9f, 13, rgb(66, 90, 36), rgb(104, 96, 84), 0, 0.0f }; break;
-    case T_OAK2:  P = (typeof(P)){ 3.0f, 0.5f, 7.4f, 5.2f, 3.9f, 2.6f, 11, rgb(62, 86, 34), rgb(98, 92, 82), 0, 0.0f }; break;
-    case T_ASH:   P = (typeof(P)){ 4.2f, 0.4f, 10.2f, 4.3f, 5.4f, 2.3f, 12, rgb(92, 116, 52), rgb(146, 144, 132), 1, 0.0f }; break;
-    case T_BEECH: P = (typeof(P)){ 3.2f, 0.48f, 9.2f, 5.6f, 5.0f, 2.8f, 12, rgb(70, 98, 36), rgb(150, 150, 146), 2, 0.0f }; break;
-    case T_WILLOW:P = (typeof(P)){ 2.0f, 0.5f, 5.6f, 4.6f, 3.0f, 2.5f, 11, rgb(118, 136, 84), rgb(108, 98, 84), 3, 1.0f }; break;
-    default:      P = (typeof(P)){ 2.4f, 0.26f, 4.9f, 2.7f, 2.1f, 1.6f, 9, rgb(70, 90, 40), rgb(92, 82, 70), 0, 0.0f }; break;
+    case T_OAK:   P = (typeof(P)){ 2.6f, 0.62f, 7.6f, 6.4f, 4.2f, 2.4f, 18, rgb(66, 90, 36), rgb(104, 96, 84), 0, 0.0f }; break;
+    case T_OAK2:  P = (typeof(P)){ 3.0f, 0.5f, 7.4f, 5.2f, 3.9f, 2.2f, 16, rgb(62, 86, 34), rgb(98, 92, 82), 0, 0.0f }; break;
+    case T_ASH:   P = (typeof(P)){ 4.2f, 0.4f, 10.2f, 4.3f, 5.4f, 1.9f, 17, rgb(92, 116, 52), rgb(146, 144, 132), 1, 0.0f }; break;
+    case T_BEECH: P = (typeof(P)){ 3.2f, 0.48f, 9.2f, 5.6f, 5.0f, 2.3f, 17, rgb(70, 98, 36), rgb(150, 150, 146), 2, 0.0f }; break;
+    case T_WILLOW:P = (typeof(P)){ 2.0f, 0.5f, 5.6f, 4.6f, 3.0f, 2.1f, 16, rgb(118, 136, 84), rgb(108, 98, 84), 3, 1.0f }; break;
+    default:      P = (typeof(P)){ 2.4f, 0.26f, 4.9f, 2.7f, 2.1f, 1.35f, 14, rgb(70, 90, 40), rgb(92, 82, 70), 0, 0.0f }; break;
     }
     for (int lod = 0; lod < 3; lod++) {
         mesh *m = &TT[type].m[lod]; BR.m = m; br_reset();
@@ -86,7 +86,7 @@ static void build_tree(int type) {
             float out = clampf(v3_len(v3_sub(cc[k], C)) / fmaxf(P.rx, P.ry), 0, 1);
             float sh = 0.5f + 0.35f * up + 0.2f * out;
             BR.col = v3_scale(P.leaf, sh * (0.9f + 0.2f * ((h >> 8) & 255) / 255.f));
-            int la = lod == 0 ? 6 : 5, lo = lod == 0 ? 9 : 7;
+            int la = lod == 0 ? 9 : 6, lo = lod == 0 ? 14 : 8;
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
             vec3 c = cc[k]; if (P.droop > 0) c.y -= r * 0.25f;
             blob(c, r, ry, r, la, lo, 0.3f, seed + k);
@@ -105,7 +105,7 @@ static void build_tree(int type) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r, ry, r, type == T_THORN ? 7 : 10, P.tile, type == T_THORN ? 0.95f : 1.45f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.18f, ry * 1.18f, r * 1.18f, type == T_THORN ? 28 : 46, P.tile, type == T_THORN ? 1.25f : 1.85f, P.leaf, seed * 31 + k);
             else canopy_cards(cc[k], r, ry, r, 4, P.tile, 2.6f, P.leaf, seed * 31 + k);
         }
     }
@@ -164,6 +164,18 @@ static void plate_quad(vec3 c, float hw, float hh, vec3 n, int band) {
     BR.mat = sm; BR.layer = sl; BR.col = sc;
 }
 
+static vec3 cr_eval(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t) {
+    float t2 = t * t, t3 = t2 * t;
+    return v3(
+        0.5f * ((2*p1.x) + (-p0.x + p2.x)*t + (2*p0.x - 5*p1.x + 4*p2.x - p3.x)*t2 + (-p0.x + 3*p1.x - 3*p2.x + p3.x)*t3),
+        0.5f * ((2*p1.y) + (-p0.y + p2.y)*t + (2*p0.y - 5*p1.y + 4*p2.y - p3.y)*t2 + (-p0.y + 3*p1.y - 3*p2.y + p3.y)*t3),
+        0.5f * ((2*p1.z) + (-p0.z + p2.z)*t + (2*p0.z - 5*p1.z + 4*p2.z - p3.z)*t2 + (-p0.z + 3*p1.z - 3*p2.z + p3.z)*t3));
+}
+static vec3 sec_pt(const vec3 *S, int k, float t, int np) {
+    int k0 = k > 0 ? k - 1 : k;
+    int k3 = k + 2 < np ? k + 2 : k + 1;
+    return cr_eval(S[k0], S[k], S[k + 1], S[k3], t);
+}
 /* lofted car body: stations along local z, cross-sections symmetric about x = 0 */
 static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
     enum { NS = 80, NP = 12 };
@@ -179,7 +191,7 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
             if (fabsf(dz) < cp->arch_r) yb = fmaxf(yb, cp->arch_y + sqrtf(cp->arch_r * cp->arch_r - dz * dz));
         }
         /* plan-view rounding: smooth aerodynamic nose and tail */
-        float endr = fminf(u, 1 - u), pinch = 1.0f - 0.12f * (1.0f - smoothstepf(0.0f, 0.14f, endr));
+        float endr = fminf(u, 1 - u), pinch = 1.0f - (cp->pano_roof ? 0.20f : 0.12f) * (1.0f - smoothstepf(0.0f, cp->pano_roof ? 0.20f : 0.14f, endr));
         float lo = fminf(yb + 0.24f, ys - 0.10f); if (lo < yb + 0.04f) lo = yb + 0.04f;
         S[i][0] = v3(w * 0.84f, yb, z);
         S[i][1] = v3(w * 0.95f, yb + 0.07f, z);
@@ -195,8 +207,10 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
         S[i][11] = v3(0, yt + 0.003f, z);
     }
     for (int side = -1; side <= 1; side += 2) {
-        for (int i = 0; i < NS; i++) for (int k = 0; k < NP - 1; k++) {
-            vec3 a = S[i][k], b = S[i][k + 1], c = S[i + 1][k + 1], d = S[i + 1][k];
+        for (int i = 0; i < NS; i++) for (int k = 0; k < NP - 1; k++) for (int sub = 0; sub < 3; sub++) {
+            float t0 = sub / 3.0f, t1 = (sub + 1) / 3.0f;
+            vec3 a = sec_pt(S[i], k, t0, NP), b = sec_pt(S[i], k, t1, NP);
+            vec3 d = sec_pt(S[i + 1], k, t0, NP), c = sec_pt(S[i + 1], k, t1, NP);
             a.x *= side; b.x *= side; c.x *= side; d.x *= side;
             float um = (U[i] + U[i + 1]) * 0.5f;
             int glass = 0, dark_trim = 0;
@@ -209,7 +223,7 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
                  * - Sleek red painted A-pillar + roof cant rail along k=7 from u=0.16..0.64! */
                 if ((k == 5 || k == 6) && um > cp->glass_side0 && um < cp->glass_side1) glass = 1;
                 if (k >= 6 && um > cp->rw0 && um < cp->rw1) glass = 1;
-                if (k >= 5 && um > 0.63f && um < cp->ws1) glass = 1;
+                if (k >= 5 && um > 0.74f && um < cp->ws1) glass = 1;
                 if (k >= 8 && um > cp->rw0 && um < cp->ws1) glass = 1;
                 /* sleek gloss-black B-pillar (dividing front & falcon-wing doors) and C-pillar */
                 if ((k == 5 || k == 6) && glass && (fabsf(um - 0.425f) < 0.016f || fabsf(um - 0.215f) < 0.013f)) { glass = 0; dark_trim = 1; }
@@ -231,6 +245,7 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
             else if (dark_trim) { BR.mat = M_OPAQUE; BR.col = v3(0.025f, 0.025f, 0.028f); }
             else if (k == 0) { BR.mat = M_OPAQUE; BR.col = v3(0.03f, 0.03f, 0.032f); }   /* matte black lower rocker cladding */
             else { BR.mat = M_PAINT; BR.col = paint; }
+            if (!glass && cp->pano_roof && k == 7 && um >= 0.14f && um <= 0.735f) { BR.mat = M_OPAQUE; BR.col = v3(0.035f, 0.028f, 0.030f); }
             vec3 n1 = v3_norm(v3_cross(v3_sub(b, a), v3_sub(d, a)));
             if (side < 0) n1 = v3_scale(n1, -1);
             if (side > 0) { tri_n(a, b, c, n1, n1, n1, 0, 0, 1, 0, 1, 1); tri_n(a, c, d, n1, n1, n1, 0, 0, 1, 1, 0, 1); }
@@ -245,7 +260,7 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
             for (int j = 0; j < m->n; j++) { V *w = &m->v[j]; if (!gm && w->m[1] != M_PAINT) continue;
                 if (fabsf(w->p[0] - v->p[0]) < 1e-4f && fabsf(w->p[1] - v->p[1]) < 1e-4f && fabsf(w->p[2] - v->p[2]) < 1e-4f) {
                     float d = w->n[0] * v->n[0] + w->n[1] * v->n[1] + w->n[2] * v->n[2];
-                    if (d > 0.45f) { nx += w->n[0]; ny += w->n[1]; nz += w->n[2]; } } }
+                    if (d > -0.25f) { nx += w->n[0]; ny += w->n[1]; nz += w->n[2]; } } }
             float l = sqrtf(nx * nx + ny * ny + nz * nz); if (l > 0) { v->n[0] = nx / l; v->n[1] = ny / l; v->n[2] = nz / l; }
         }
     }
@@ -253,13 +268,57 @@ static void loft_body(vmodel *vm, const carprof *cp, vec3 paint) {
     for (int end = 0; end < 2; end++) {
         int i = end ? NS : 0; float sz = end ? 1.f : -1.f;
         BR.m = &vm->body; BR.mat = M_PAINT; BR.col = paint;
-        vec3 n = v3(0, 0, sz);
-        for (int side = -1; side <= 1; side += 2) for (int k = 0; k < NP - 1; k++) {
-            vec3 a = S[i][k], b = S[i][k + 1]; a.x *= side; b.x *= side;
-            vec3 a0 = v3(0, a.y, a.z + sz * 0.03f), b0 = v3(0, b.y, b.z + sz * 0.03f);
+        for (int side = -1; side <= 1; side += 2) for (int k = 0; k < NP - 1; k++) for (int sub = 0; sub < (cp->pano_roof ? 3 : 1); sub++) {
+            float t0 = cp->pano_roof ? sub / 3.0f : 0.0f, t1 = cp->pano_roof ? (sub + 1) / 3.0f : 1.0f;
+            vec3 a = cp->pano_roof ? sec_pt(S[i], k, t0, NP) : S[i][k];
+            vec3 b = cp->pano_roof ? sec_pt(S[i], k, t1, NP) : S[i][k + 1];
+            a.x *= side; b.x *= side;
+            float ba, bb;
+            if (cp->pano_roof && end) {
+                /* long rounded nose: foremost at bumper height, upper nose recedes into the bonnet */
+                float ya = a.y, yb = b.y;
+                ba = 0.10f * expf(-((ya - 0.52f) * (ya - 0.52f)) / 0.045f) - 0.16f * smoothstepf(0.62f, 0.98f, ya);
+                bb = 0.10f * expf(-((yb - 0.52f) * (yb - 0.52f)) / 0.045f) - 0.16f * smoothstepf(0.62f, 0.98f, yb);
+            } else if (cp->pano_roof && !end) {
+                /* curved tailgate: fullest around the plate, rolling forward into the rear glass and under the bumper */
+                float ya = a.y, yb = b.y;
+                ba = -0.16f * expf(-((ya - 0.82f) * (ya - 0.82f)) / 0.16f) + 0.06f * smoothstepf(1.10f, 1.40f, ya) + 0.05f * (1.0f - smoothstepf(0.34f, 0.55f, ya));
+                bb = -0.16f * expf(-((yb - 0.82f) * (yb - 0.82f)) / 0.16f) + 0.06f * smoothstepf(1.10f, 1.40f, yb) + 0.05f * (1.0f - smoothstepf(0.34f, 0.55f, yb));
+            } else {
+                ba = sz * 0.03f; bb = sz * 0.03f;
+            }
             if (k == 0) { BR.mat = M_OPAQUE; BR.col = v3(0.03f, 0.03f, 0.032f); } else { BR.mat = M_PAINT; BR.col = paint; }
-            if ((side > 0) == (end == 1)) { tri_n(a0, a, b, n, n, n, 0, 0, 1, 0, 1, 1); tri_n(a0, b, b0, n, n, n, 0, 0, 1, 1, 0, 1); }
-            else { tri_n(a0, b, a, n, n, n, 0, 0, 1, 1, 1, 0); tri_n(a0, b0, b, n, n, n, 0, 0, 0, 1, 1, 1); }
+            int nr = cp->pano_roof ? 4 : 1;
+            for (int rr = 0; rr < nr; rr++) {
+                float f0 = (float)rr / nr, f1 = (float)(rr + 1) / nr;
+                float d0 = cp->pano_roof ? cosf(f0 * PI * 0.5f) : (1.0f - f0);
+                float d1 = cp->pano_roof ? cosf(f1 * PI * 0.5f) : (1.0f - f1);
+                vec3 a0 = v3(a.x * f0, a.y, a.z + ba * d0);
+                vec3 b0 = v3(b.x * f0, b.y, b.z + bb * d0);
+                vec3 a1 = v3(a.x * f1, a.y, a.z + ba * d1);
+                vec3 b1 = v3(b.x * f1, b.y, b.z + bb * d1);
+                vec3 t1a, t1b, t1c, t2a, t2b, t2c;
+                if ((side > 0) == (end == 1)) { t1a = a0; t1b = a1; t1c = b1; t2a = a0; t2b = b1; t2c = b0; }
+                else { t1a = a0; t1b = b1; t1c = a1; t2a = a0; t2b = b0; t2c = b1; }
+                vec3 n1 = v3_norm(v3_cross(v3_sub(t1b, t1a), v3_sub(t1c, t1a)));
+                vec3 n2 = v3_norm(v3_cross(v3_sub(t2b, t2a), v3_sub(t2c, t2a)));
+                if (n1.z * sz < 0) n1 = v3_scale(n1, -1);
+                if (n2.z * sz < 0) n2 = v3_scale(n2, -1);
+                tri_n(t1a, t1b, t1c, n1, n1, n1, 0, 0, 1, 0, 1, 1);
+                tri_n(t2a, t2b, t2c, n2, n2, n2, 0, 0, 1, 1, 0, 1);
+            }
+        }
+    }
+    /* blend cap normals into the body so the nose and tail shade as one curved surface */
+    for (int gm = 0; gm < 1; gm++) {
+        mesh *m = &vm->body;
+        for (int i = 0; i < m->n; i++) { V *v = &m->v[i]; if (v->m[1] != M_PAINT) continue;
+            float nx = 0, ny = 0, nz = 0;
+            for (int j = 0; j < m->n; j++) { V *w = &m->v[j]; if (w->m[1] != M_PAINT) continue;
+                if (fabsf(w->p[0] - v->p[0]) < 1e-4f && fabsf(w->p[1] - v->p[1]) < 1e-4f && fabsf(w->p[2] - v->p[2]) < 1e-4f) {
+                    float d = w->n[0] * v->n[0] + w->n[1] * v->n[1] + w->n[2] * v->n[2];
+                    if (d > -0.15f) { nx += w->n[0]; ny += w->n[1]; nz += w->n[2]; } } }
+            float l = sqrtf(nx * nx + ny * ny + nz * nz); if (l > 0) { v->n[0] = nx / l; v->n[1] = ny / l; v->n[2] = nz / l; }
         }
     }
     /* tucked underside floor pan: well inside the wheel track so it NEVER slices through the tyres or protrudes past bumpers */
@@ -363,14 +422,15 @@ static void build_modelx(void) {
      * - Long steeply-raked panoramic windscreen (u=0.56..0.78)
      * - Short, high, chunky rounded bonnet & nose (1.06m at u=0.84 -> 0.88m at u=0.95 -> 0.64m at u=0.99) */
     static const float top[] = {
-        0.00f, 1.00f,  0.025f, 1.16f, 0.055f, 1.24f, 0.13f, 1.44f,  0.23f, 1.60f,
-        0.33f, 1.68f,  0.44f, 1.70f,  0.54f, 1.67f,  0.63f, 1.54f,  0.71f, 1.34f,
-        0.78f, 1.12f,  0.85f, 1.03f,  0.92f, 0.92f,  0.97f, 0.77f,  0.995f, 0.58f, 1.00f, 0.46f
+        0.00f, 1.02f,  0.03f, 1.12f,  0.07f, 1.26f,  0.12f, 1.40f,  0.18f, 1.52f,
+        0.26f, 1.63f,  0.36f, 1.69f,  0.46f, 1.70f,  0.55f, 1.66f,  0.63f, 1.52f,
+        0.70f, 1.34f,  0.76f, 1.16f,  0.82f, 1.04f,  0.88f, 0.98f,  0.93f, 0.92f,
+        0.965f, 0.82f,  0.985f, 0.70f,  1.00f, 0.56f
     };
     /* Rising SUV beltline: high chunky doors (1.06m front rising to 1.18m rear haunch!) */
     static const float belt[] = {
-        0.00f, 0.98f,  0.05f, 1.18f,  0.18f, 1.20f,  0.42f, 1.14f,  0.66f, 1.09f,
-        0.78f, 1.06f,  0.89f, 0.94f,  0.96f, 0.78f,  1.00f, 0.46f
+        0.00f, 1.08f,  0.06f, 1.16f,  0.18f, 1.18f,  0.36f, 1.14f,  0.54f, 1.08f,
+        0.70f, 1.02f,  0.82f, 0.98f,  0.91f, 0.92f,  0.97f, 0.78f,  1.00f, 0.58f
     };
     /* High SUV ground clearance (~0.24m rocker, 0.36m front/rear bumper aprons) */
     static const float bot[] = {
@@ -384,8 +444,8 @@ static void build_modelx(void) {
         0.00f, 0.66f,  0.10f, 0.76f,  0.28f, 0.81f,  0.50f, 0.83f,
         0.68f, 0.84f,  0.79f, 0.81f,  1.00f, 0.60f
     };
-    carprof cp = { top, belt, bot, wid, roofw, 16, 9, 5, 8, 7, vm->len,
-                   0.12f, 0.72f, 0.46f, 0.78f, 0.055f, 0.22f, 1,
+    carprof cp = { top, belt, bot, wid, roofw, 19, 10, 5, 8, 7, vm->len,
+                   0.06f, 0.88f, 0.46f, 0.92f, 0.02f, 0.20f, 1,
                    vm->rear_axle, vm->front_axle, vm->wheel_r + 0.062f, vm->wheel_r, 1 };
     loft_body(vm, &cp, vm->paint);
 
@@ -459,13 +519,16 @@ static void build_modelx(void) {
     box(v3(-0.68f, 1.228f, -fz + 0.16f), v3(0.68f, 1.268f, -fz + 0.29f));        /* rear lip spoiler tucked flush */
     box(v3(-0.68f, 0.34f, -fz - 0.01f), v3(0.68f, 0.47f, -fz + 0.12f));          /* rear SUV lower diffuser */
     BR.mat = M_CHROME; BR.col = v3(0.65f, 0.67f, 0.70f);
-    box(v3(-0.58f, 1.095f, -fz - 0.014f), v3(0.58f, 1.124f, -fz + 0.04f));       /* tailgate chrome bar */
+    /* chrome bar removed: it z-fought the full-width light bar */
     box(v3(-0.048f, 1.175f, -fz - 0.008f), v3(0.048f, 1.192f, -fz + 0.04f));     /* rear T top */
     box(v3(-0.013f, 1.125f, -fz - 0.008f), v3(0.013f, 1.182f, -fz + 0.04f));     /* rear T stem */
 
     /* UK NUMBER PLATES: White front OP26 SHR + Yellow rear OP26 SHR (0.52m x 0.112m) */
     plate_quad(v3(0.0f, 0.50f,  fz + 0.045f), 0.26f, 0.056f, v3_norm(v3(0, -0.04f,  1)), 0);
-    plate_quad(v3(0.0f, 0.84f, -fz - 0.035f), 0.26f, 0.056f, v3_norm(v3(0,  0.06f, -1)), 1);
+    /* recessed plate surround */
+    BR.m = &vm->body; BR.mat = M_OPAQUE; BR.col = v3(0.035f, 0.032f, 0.034f);
+    box(v3(-0.33f, 0.72f, -fz - 0.165f), v3(0.33f, 0.90f, -fz - 0.12f));
+    plate_quad(v3(0.0f, 0.80f, -fz - 0.175f), 0.26f, 0.056f, v3_norm(v3(0,  0.04f, -1)), 1);
 
     /* sleek flush LED headlights, DRL brows, wrap-around LED tail light bars, centre brake bar */
     for (int s = -1; s <= 1; s += 2) {
@@ -475,22 +538,36 @@ static void build_modelx(void) {
         lamp_quad(v3(s * 0.55f, 0.812f, fz - 0.116f), 0.16f, 0.008f, hn, LAMP_DRL, v3(1.0f, 1.0f, 1.0f));
         lamp_quad(v3(s * 0.76f, 0.76f, fz - 0.24f), 0.042f, 0.016f, v3_norm(v3(s, 0.1f, 0.55f)), LAMP_IND, v3(1, 0.6f, 0.1f));
         vec3 tn = v3_norm(v3(s * 0.28f, 0.08f, -1.0f));
-        lamp_quad(v3(s * 0.54f, 1.085f, -fz + 0.005f), 0.175f, 0.036f, tn, 0, v3(0.12f, 0.01f, 0.01f));
-        lamp_quad(v3(s * 0.54f, 1.085f, -fz - 0.006f), 0.162f, 0.022f, tn, LAMP_TAIL, v3(1.0f, 0.04f, 0.03f));
-        lamp_quad(v3(s * 0.52f, 1.055f, -fz - 0.006f), 0.115f, 0.015f, tn, LAMP_BRAKE, v3(1.0f, 0.02f, 0.02f));
-        lamp_quad(v3(s * 0.40f, 1.042f, -fz - 0.006f), 0.055f, 0.012f, v3(0, 0, -1), LAMP_REV, v3(1, 1, 1));
-        lamp_quad(v3(s * 0.72f, 1.075f, -fz + 0.11f), 0.044f, 0.016f, v3_norm(v3(s, 0, -0.55f)), LAMP_IND, v3(1, 0.6f, 0.1f));
+
     }
     lamp_quad(v3(0.0f, 1.54f, -fz + 0.92f), 0.19f, 0.014f, v3_norm(v3(0, 0.35f, -1)), LAMP_BRAKE, v3(1.0f, 0.03f, 0.02f));
+    /* full-width rear light bar, wrapped onto the curved tailgate just above the plate */
+    BR.m = &vm->body; BR.mat = M_OPAQUE; BR.col = v3(0.38f, 0.025f, 0.02f);
+    {
+        float rear_half = pw_lerp(wid, 8, 0.02f) * 0.92f;
+        for (int k = 0; k < 16; k++) {
+            float x0 = lerpf(-0.70f, 0.70f, k / 16.f), x1 = lerpf(-0.70f, 0.70f, (k + 1) / 16.f);
+            float f0 = fminf(1.f, fabsf(x0) / rear_half), f1 = fminf(1.f, fabsf(x1) / rear_half);
+            float z0 = -fz - 0.155f * (1.f - f0) - 0.012f;
+            float z1 = -fz - 0.155f * (1.f - f1) - 0.012f;
+            vec3 a = v3(x0, 0.905f, z0), b = v3(x1, 0.905f, z1), c = v3(x1, 0.955f, z1), d = v3(x0, 0.955f, z0);
+            vec3 n = v3(0, 0, -1);
+            tri_n(a, b, c, n, n, n, 0, 0, 1, 0, 1, 1); tri_n(a, c, d, n, n, n, 0, 0, 1, 1, 0, 1);
+            lamp_quad(v3((x0 + x1) * 0.5f, 0.930f, (z0 + z1) * 0.5f - 0.004f), (x1 - x0) * 0.48f, 0.018f, n, LAMP_TAIL, v3(0.85f, 0.04f, 0.025f));
+        }
+    }
 
     /* aerodynamic wing mirrors on slim black stalks */
     BR.m = &vm->body;
     for (int s = -1; s <= 1; s += 2) {
-        br_place(s * 1.00f, 1.15f, 0.62f, 0, 1);
+        /* body-coloured mirror at the base of the A-pillar, on the front door */
+        br_place(s * 0.98f, 1.06f, 0.86f, 0, 1);
         BR.mat = M_OPAQUE; BR.col = v3(0.025f, 0.025f, 0.028f);
-        box(v3(-0.04f, -0.04f, -0.025f), v3(0.04f, 0.01f, 0.025f));
-        BR.mat = M_PAINT; BR.col = vm->paint;
-        blob(v3(s * 0.07f, 0.015f, 0), 0.095f, 0.068f, 0.115f, 6, 8, 0, 3);
+        box(v3(-0.03f, -0.02f, -0.02f), v3(0.05f, 0.015f, 0.02f));
+        BR.mat = M_OPAQUE; BR.col = v3_scale(vm->paint, 0.55f);
+        blob(v3(s * 0.10f, 0.02f, 0.01f), 0.11f, 0.055f, 0.075f, 8, 12, 0, 3);
+        BR.mat = M_OPAQUE; BR.col = v3(0.012f, 0.014f, 0.016f);
+        box(v3(s * 0.10f - 0.055f, 0.000f, -0.055f), v3(s * 0.10f + 0.055f, 0.032f, -0.048f));
         br_reset();
     }
 
@@ -498,37 +575,50 @@ static void build_modelx(void) {
     BR.m = &vm->inner; br_reset(); BR.layer = 0; BR.mat = M_OPAQUE;
     BR.col = v3(0.04f, 0.042f, 0.046f);
     box(v3(-0.90f, 0.72f, 0.64f), v3(0.90f, 1.04f, 1.18f));                 /* sculpted black dash */
-    /* red bonnet visible ahead of the dash in cockpit view */
-    BR.mat = M_PAINT; BR.col = vm->paint;
-    quad_uv(v3(-0.84f, 1.04f, 1.16f), v3(-0.70f, 0.86f, 2.38f), v3(0.70f, 0.86f, 2.38f), v3(0.84f, 1.04f, 1.16f), 0, 0, 1, 1);
+    /* curved dashboard top, dark, running forward to the base of the panoramic screen */
+    BR.mat = M_OPAQUE; BR.col = v3(0.045f, 0.046f, 0.050f); box(v3(-0.88f, 0.72f, 0.42f), v3(0.88f, 1.02f, 1.28f));
+    for (int k = 0; k < 8; k++) {
+        float z0 = lerpf(0.28f, 1.62f, k / 8.f), z1 = lerpf(0.28f, 1.62f, (k + 1) / 8.f);
+        float y0 = 1.10f - 0.08f * ((z0 - 0.28f) / 1.34f) * ((z0 - 0.28f) / 1.34f);
+        float y1 = 1.10f - 0.08f * ((z1 - 0.28f) / 1.34f) * ((z1 - 0.28f) / 1.34f);
+        float w0 = lerpf(0.92f, 0.76f, (z0 - 0.28f) / 1.34f), w1 = lerpf(0.92f, 0.76f, (z1 - 0.28f) / 1.34f);
+        quad_uv(v3(-w0, y0, z0), v3(w0, y0, z0), v3(w1, y1, z1), v3(-w1, y1, z1), 0, 0, 1, 1);
+    }
     BR.mat = M_OPAQUE; BR.col = v3(0.04f, 0.042f, 0.046f);
     BR.col = v3(0.32f, 0.24f, 0.18f); box(v3(-0.88f, 0.95f, 0.635f), v3(0.88f, 0.99f, 0.76f));   /* walnut wood trim */
+    BR.col = v3(0.07f, 0.072f, 0.078f);
+    for (int k = 0; k < 10; k++) {
+        float x0 = lerpf(-0.86f, 0.86f, k / 10.f), x1 = lerpf(-0.86f, 0.86f, (k + 1) / 10.f);
+        float c0 = 1.0f - (x0 / 0.86f) * (x0 / 0.86f), c1 = 1.0f - (x1 / 0.86f) * (x1 / 0.86f);
+        vec3 a = v3(x0, 1.045f + 0.025f * c0, 0.50f), b = v3(x1, 1.045f + 0.025f * c1, 0.50f);
+        vec3 c = v3(x1, 1.075f + 0.030f * c1, 0.62f), d = v3(x0, 1.075f + 0.030f * c0, 0.62f);
+        quad_uv(a, b, c, d, 0, 0, 1, 1);
+    }
     BR.col = v3(0.04f, 0.042f, 0.046f);
     box(v3(-0.17f, 0.40f, -0.2f), v3(0.17f, 0.72f, 0.80f));                 /* centre console */
     /* slim, realistic dark-fabric interior A-pillars at far edges of the panoramic windscreen */
-    BR.col = v3(0.08f, 0.08f, 0.085f);
-    for (int s = -1; s <= 1; s += 2) {
-        tube(v3(s * 0.88f, 1.02f, 1.18f), v3(s * 0.78f, 1.62f, 0.32f), 0.032f, 0.030f, 6, 1);
-    }
+    BR.col = v3(0.055f, 0.055f, 0.058f);
+    tube(v3(-1.22f, 1.00f, 1.70f), v3(-1.08f, 1.68f, 0.55f), 0.014f, 0.010f, 6, 1);
+    tube(v3( 1.24f, 1.00f, 1.70f), v3( 1.10f, 1.68f, 0.55f), 0.014f, 0.010f, 6, 1);
     {   /* 17" Tesla centre touchscreen */
-        vec3 n = v3_norm(v3(0, 0.18f, -1)), c = v3(0.02f, 1.09f, 0.62f);
+        vec3 n = v3_norm(v3(0, 0.22f, -1)), c = v3(0.00f, 1.10f, 0.70f);
         vec3 ux = v3(1, 0, 0), uy = v3_norm(v3_cross(n, ux)); if (uy.y < 0) uy = v3_scale(uy, -1);
-        lamp_quad(c, 0.135f, 0.145f, n, 0, v3(0.015f, 0.015f, 0.018f));
-        lamp_quad(v3_add(c, v3_scale(n, 0.004f)), 0.122f, 0.132f, n, LAMP_SCREEN, v3(0.14f, 0.18f, 0.16f));
+        lamp_quad(c, 0.175f, 0.098f, n, 0, v3(0.015f, 0.015f, 0.018f));
+        lamp_quad(v3_add(c, v3_scale(n, 0.004f)), 0.162f, 0.086f, n, LAMP_SCREEN, v3(0.16f, 0.28f, 0.22f));
         for (int k = 0; k < 6; k++) {
             uint32_t h = ihash(k, 77, 3);
-            float fx = ((h & 255) / 255.f - 0.5f) * 0.17f, fy = (((h >> 8) & 255) / 255.f - 0.5f) * 0.19f;
+            float fx = ((h & 255) / 255.f - 0.5f) * 0.22f, fy = (((h >> 8) & 255) / 255.f - 0.5f) * 0.10f;
             vec3 col = (k & 1) ? v3(0.20f, 0.32f, 0.16f) : v3(0.32f, 0.35f, 0.19f);
-            lamp_quad(v3_add(v3_add(c, v3_scale(n, 0.007f)), v3_add(v3_scale(ux, fx), v3_scale(uy, fy))), 0.026f + (h >> 24) / 255.f * 0.02f, 0.026f, n, LAMP_SCREEN, col);
+            lamp_quad(v3_add(v3_add(c, v3_scale(n, 0.007f)), v3_add(v3_scale(ux, fx), v3_scale(uy, fy))), 0.022f, 0.014f, n, LAMP_SCREEN, col);
         }
         for (int k = 0; k < 12; k++) {
             float t0 = k / 12.f - 0.5f, t1 = (k + 1) / 12.f - 0.5f;
-            vec3 p0 = v3_add(v3_scale(ux, sinf(t0 * 5) * 0.038f), v3_scale(uy, t0 * 0.24f)), p1 = v3_add(v3_scale(ux, sinf(t1 * 5) * 0.038f), v3_scale(uy, t1 * 0.24f));
+            vec3 p0 = v3_add(v3_scale(ux, t0 * 0.26f), v3_scale(uy, sinf(t0 * 5) * 0.028f)), p1 = v3_add(v3_scale(ux, t1 * 0.26f), v3_scale(uy, sinf(t1 * 5) * 0.028f));
             vec3 m = v3_add(c, v3_add(v3_scale(n, 0.010f), v3_scale(v3_add(p0, p1), 0.5f)));
             lamp_quad(m, 0.005f, v3_len(v3_sub(p1, p0)) * 0.55f, n, LAMP_SCREEN, v3(0.92f, 0.90f, 0.84f));
         }
         lamp_quad(v3_add(c, v3_scale(n, 0.013f)), 0.009f, 0.009f, n, LAMP_SCREEN, v3(0.18f, 0.55f, 1.0f));
-        lamp_quad(v3_add(v3_add(c, v3_scale(n, 0.010f)), v3_scale(uy, 0.115f)), 0.122f, 0.016f, n, LAMP_SCREEN, v3(0.06f, 0.06f, 0.07f));
+        lamp_quad(v3_add(v3_add(c, v3_scale(n, 0.010f)), v3_scale(uy, 0.068f)), 0.150f, 0.010f, n, LAMP_SCREEN, v3(0.06f, 0.06f, 0.07f));
         /* driver instrument binnacle behind the wheel */
         BR.mat = M_OPAQUE; BR.col = v3(0.015f, 0.015f, 0.018f);
         box(v3(-0.56f, 1.00f, 0.68f), v3(-0.24f, 1.11f, 0.74f));
@@ -536,9 +626,9 @@ static void build_modelx(void) {
         lamp_quad(v3(-0.46f, 1.055f, 0.670f), 0.028f, 0.022f, v3_norm(v3(0, 0.25f, -1)), LAMP_SCREEN, v3(0.85f, 0.88f, 0.92f));
         /* sleek frameless rear-view mirror */
         BR.col = v3(0.02f, 0.02f, 0.02f);
-        tube(v3(0, 1.62f, 0.28f), v3(0, 1.54f, 0.22f), 0.012f, 0.010f, 5, 1);
-        box(v3(-0.11f, 1.50f, 0.19f), v3(0.11f, 1.56f, 0.22f));
-        BR.col = v3(0.22f, 0.24f, 0.28f); BR.mat = M_CHROME; box(v3(-0.105f, 1.505f, 0.185f), v3(0.105f, 1.555f, 0.19f));
+        tube(v3(0.02f, 1.70f, 0.42f), v3(0.02f, 1.64f, 0.36f), 0.008f, 0.007f, 5, 1);
+        box(v3(-0.09f, 1.60f, 0.33f), v3(0.13f, 1.655f, 0.36f));
+        BR.col = v3(0.03f, 0.035f, 0.04f); BR.mat = M_OPAQUE; box(v3(-0.085f, 1.604f, 0.326f), v3(0.125f, 1.650f, 0.332f));
         BR.mat = M_OPAQUE;
     }
     /* seats (dark charcoal vegan leather) */
@@ -553,7 +643,7 @@ static void build_modelx(void) {
     for (int s = -1; s <= 1; s += 2) box(v3(s * 0.88f - 0.02f, 0.55f, -1.00f), v3(s * 0.88f + 0.02f, 1.04f, 0.96f));
     /* steering wheel on the right (-x, RHD UK spec) */
     BR.col = v3(0.06f, 0.06f, 0.065f);
-    { vec3 sw = v3(-0.40f, 1.07f, 0.50f);
+    { vec3 sw = v3(-0.38f, 1.08f, 0.46f);
       for (int k = 0; k < 20; k++) {
           float a0 = TAU * k / 20, a1 = TAU * (k + 1) / 20, rr = 0.17f;
           vec3 p0 = v3(sw.x + cosf(a0) * rr, sw.y + sinf(a0) * rr * 0.9f, sw.z + sinf(a0) * rr * 0.35f);
@@ -567,8 +657,8 @@ static void build_modelx(void) {
 
     /* sleek flat wiper blade */
     BR.m = &vm->wiper; br_reset(); BR.layer = 0; BR.mat = M_OPAQUE; BR.col = v3(0.03f, 0.03f, 0.035f);
-    box(v3(0.0f, -0.008f, -0.006f), v3(0.62f, 0.008f, 0.006f));
-    box(v3(0.32f, -0.012f, -0.009f), v3(0.66f, 0.012f, 0.009f));
+    box(v3(0.0f, -0.004f, -0.003f), v3(0.58f, 0.004f, 0.003f));
+    box(v3(0.30f, -0.005f, -0.004f), v3(0.60f, 0.005f, 0.004f));
 
     build_wheel(vm, vm->wheel_r, 0.275f, 0);
 }

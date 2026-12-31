@@ -20,6 +20,10 @@ void main() {
 #endif
         vec3 alb = a.rgb * vC.rgb * 1.3;
         if (mat == 1) { float cov = smoothstep(0.2, 0.7, a.a); alb = mix(vC.rgb * 0.5, a.rgb * vC.rgb * 1.9, cov); }
+        if (mat == 1 || mat == 8) {   /* dappled light through the canopy */
+            float dpl = texture(tNoise, (vP.xz + uOrg.xy) / 2.3 + vP.y * 0.21).r;
+            alb *= mix(0.62, 1.28, smoothstep(0.28, 0.74, dpl));
+        }
         alb *= mix(1.0, 0.7, uWx.z * step(0.5, N.y));
         float leaf = (mat == 1 || mat == 8) ? 1.0 : 0.0;
         float ndl = max(dot(N, uSun.xyz), 0.0), back = max(-dot(N, uSun.xyz), 0.0) * 0.6 * leaf;
@@ -40,11 +44,20 @@ void main() {
     if (mat == 8) strength = 0.0;
     if (mat == 1) { float cov = smoothstep(0.2, 0.7, a.a); alb = mix(vC.rgb * 0.5, a.rgb * vC.rgb * 1.9, cov); ao = 0.7 + 0.3 * cov; strength = 0.0; }
     if (mat == 4) {   /* car paint: deep colour, clear coat */
-        alb = (uPaint.w > 0.0 ? uPaint.rgb : vC.rgb) * 0.78; rough = 0.16; spec = 1.0; ao = 1.0; strength = 0.0; porous = 0.0;
+        alb = (uPaint.w > 0.0 ? uPaint.rgb : vC.rgb) * 0.78; rough = 0.30; spec = 0.55; ao = 1.0; strength = 0.0; porous = 0.0;
     } else if (mat == 5 || mat == 12) { alb = vC.rgb; rough = 0.18; spec = 1.0; ao = 1.0; strength = 0.0; porous = 0.0; }
     else if (mat == 10) { alb = vec3(0.025); rough = 0.7; spec = 0.2; ao = 1.0; strength = 0.0; }
     else if (mat == 0 && layer == 0 && a.r > 0.0) { }
     if (layer == 0 && mat != 4) { alb = vC.rgb; ao = 1.0; strength = 0.0; }
+    if (layer == 6) {   /* hedgerow: broad colour patches and a darker, damper base */
+        vec2 Wp = vP.xz + uOrg.xy;
+        float m1 = texture(tNoise, Wp / 9.0).r;
+        float m2 = texture(tNoise, Wp / 3.4 + vec2(0.37, 0.11)).g;
+        float macro = smoothstep(0.25, 0.78, m1 * 0.62 + m2 * 0.38);
+        alb *= mix(vec3(0.62, 0.70, 0.52), vec3(1.18, 1.12, 0.78), macro);
+        float base = 1.0 - smoothstep(0.15, 1.35, vP.y);
+        alb *= mix(1.0, 0.55, base);
+    }
     if (layer == 5) {
         vec2 Wp = vP.xz + uOrg.xy;
         float h1 = texture(tNoise, Wp / 6.5 + vP.y * 0.17).r;
