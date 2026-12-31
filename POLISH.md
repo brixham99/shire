@@ -183,3 +183,4 @@ Findings:
 - Tractor wheel rims are yellow again, with curved front and rear mudguards.
 - Added mirrors, door details and clearer lights; raised the hatchback nose.
 - Not yet verified on the Pi.
+- Iteration 16 verified on Pi real display (ce032c5, 02:10 UK): 3741 frames in 125.0 s (29.9 fps), 0 GL errors, 3737 flips over 7488 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
