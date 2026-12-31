@@ -1504,6 +1504,18 @@ static void build_chunk(chunk *c) {
             if (getenv("SH_LMDBG")) fprintf(stderr, "landmark kind %d at %.0f,%.0f yaw %.2f\n", lm[k].kind, lm[k].x, lm[k].z, lm[k].yaw);
             if (lm[k].kind <= 1) church(&lm[k], lod); else pub(&lm[k], lod);
         }
+        /* trees in this chunk, including those overlapping a landmark whose origin is in a neighbour */
+        for (int k = 0; k < nlm; k++) {
+            float clear = lm[k].kind <= 1 ? 28.0f : 14.0f;
+            int w = 0;
+            for (int t = 0; t < c->ntr; t++) {
+                double tx = c->tr[t].x + CX0, tz = c->tr[t].z + CZ0;
+                double dx = tx - lm[k].x, dz = tz - lm[k].z;
+                if (dx * dx + dz * dz < clear * clear) continue;
+                c->tr[w++] = c->tr[t];
+            }
+            c->ntr = w;
+        }
         br_reset();
         hood_put(&HL);
     }
