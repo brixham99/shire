@@ -192,3 +192,9 @@ Findings:
 - Faded distant crop rows to reduce shimmering.
 - Not yet verified on the Pi.
 - Iteration 17 verified on Pi real display (83e1a2e, 02:15 UK): 3725 frames in 125.0 s (29.8 fps), 0 GL errors, 3721 flips over 7476 vblanks (0 busy retries, 0 dropped). Audio sound-server stall at exit repeated. Exited 0 to tty1; cage untouched.
+
+### Iteration 18 checkpoint
+- Model X: lower, more rounded nose with a longer bonnet slope; slim swept headlamps; wider black lower intake; larger tail lamps; slightly lower, more sloping tail.
+- Trees: fuller solid crown cores and smaller, denser leaf sprays, so nearby crowns read as foliage rather than flat shards. Distant crowns use more overlapping, uneven masses.
+- Cockpit: one continuous curved dashboard with a walnut band, slimmer roof header and broader steering-wheel spokes.
+- Not yet verified on the Pi.
