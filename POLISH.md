@@ -165,3 +165,4 @@ Findings:
 - Lower, rounded grassy hedge banks blend into the verge instead of forming tall wedges.
 - Smooth colour transitions between hedgerow species and softly rounded hedge height peaks, retaining solid closed hedges.
 - Cottages gained roof ridges, gutters, downpipes, gable trim, front paths, shrubs and flowers.
+- First iteration 14 Pi test was not shipped: 3451 frames in 125.0 s (27.6 fps), 0 GL errors, with dips to about 20 fps. Reduced hedge-bank, cottage-garden and tree-card geometry for retesting.

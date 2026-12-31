@@ -145,7 +145,7 @@ static void hedge_bank(const vec3 *P, int n, uint32_t seed) {
     if(n<2)return;
     int sl=BR.layer,sm=BR.mat;vec3 sc=BR.col;
     BR.layer=L_WHEAT;BR.mat=M_OPAQUE;
-    enum { NB=6 };
+    enum { NB=4 };
     for(int side=-1;side<=1;side+=2) {
         vec3 prev[NB],prevC[NB],prevN[NB];int have=0;float prevU=0;
         for(int i=0;i<n;i++) {
@@ -496,16 +496,20 @@ static void cottage(const house *h, int lod) {
                 }
                 continue;
             }
-            for(int j=0;j<3;j++) {
+            for(int j=0;j<2;j++) {
                 uint32_t hhsh=ihash(q,k*17+j,151);
-                float xx=x+(j-1)*.43f,zz=D+.52f+((hhsh&255)/255.f)*.18f;
+                float xx=x+(j-.5f)*.60f,zz=D+.52f+((hhsh&255)/255.f)*.18f;
                 BR.layer=L_HEDGE;BR.col=v3(.64f,.78f,.48f);
-                blob(v3(xx,.24f,zz),.32f,.38f,.30f,4,7,.18f,hhsh);
+                blob(v3(xx,.24f,zz),.39f,.38f,.30f,3,5,.18f,hhsh);
                 BR.layer=0;
                 BR.col=((q>>3)&1)?v3(.65f,.19f,.20f):v3(.72f,.64f,.39f);
-                for(int f=0;f<3;f++) {
+                for(int f=0;f<2;f++) {
                     float ang=TAU*f/3.f+(hhsh%7);
-                    blob(v3(xx+cosf(ang)*.19f,.53f+(f%2)*.06f,zz+sinf(ang)*.15f),.085f,.065f,.085f,3,5,0,1);
+                    BR.col=((q>>3)&1)?v3(.65f,.19f,.20f):v3(.72f,.64f,.39f);
+                float fx=xx+cosf(ang)*.19f,fy=.58f+(f%2)*.04f,fz=zz+sinf(ang)*.15f;
+                vec3 n=v3(0,.7f,.714f);
+                vec3 p0=v3(fx-.08f,fy,fz+.08f),p1=v3(fx+.08f,fy,fz+.08f),p2=v3(fx+.08f,fy+.04f,fz-.08f),p3=v3(fx-.08f,fy+.04f,fz-.08f);
+                tri_n(p0,p1,p2,n,n,n,0,0,1,0,1,1);tri_n(p0,p2,p3,n,n,n,0,0,1,1,0,1);
                 }
             }
         }

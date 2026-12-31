@@ -16,7 +16,7 @@ static void canopy_cards(vec3 c, float rx, float ry, float rz, int n, int tile, 
         vec3 d = v3(cosf(u)*rr, yy, sinf(u)*rr);
         float depth = .88f + .25f * ((h >> 10) & 1023) / 1023.f;
         vec3 p = v3(c.x + d.x * rx * depth, c.y + d.y * ry * depth, c.z + d.z * rz * depth);
-        float s = size * (.90f + ((h >> 20) & 255) / 255.f * .44f);
+        float s = size * (1.08f + ((h >> 20) & 255) / 255.f * .40f);
         vec3 tangent=v3_norm(v3_cross(d,fabsf(d.y)>.94f?v3(1,0,0):v3(0,1,0)));
         vec3 bit=v3_norm(v3_cross(d,tangent));
         float ang=TAU*(h&1023)/1023.f;
@@ -115,8 +115,8 @@ static void build_tree(int type) {
             if (lod == 1 && (k % 2)) continue;
             float r = cr[k];
             float ry = P.droop > 0 ? r * 1.2f : r * 0.85f;
-            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 36 : 54, P.tile, (type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f, P.leaf, seed * 31 + k);
-            else canopy_cards(cc[k], r, ry, r, 12, P.tile, r * 1.05f, P.leaf, seed * 31 + k);
+            if (lod == 0) canopy_cards(cc[k], r * 1.08f, ry * 1.08f, r * 1.08f, type == T_THORN ? 28 : 38, P.tile, (type == T_THORN ? .95f : 1.16f) * (r / 2.2f + .45f) * .72f + .25f, P.leaf, seed * 31 + k);
+            else canopy_cards(cc[k], r, ry, r, 8, P.tile, r * 1.05f, P.leaf, seed * 31 + k);
         }
     }
     TT[type].h = P.cy + P.ry * 1.1f;
